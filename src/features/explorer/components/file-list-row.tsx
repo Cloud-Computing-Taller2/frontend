@@ -15,10 +15,16 @@ interface FileListRowProps {
   item: ExplorerItem
   /** Abre la carpeta o el archivo. No se llama si el archivo aún se está subiendo. */
   onOpen: (item: ExplorerItem) => void
+  /** Muestra la celda Propietario (la tabla la oculta si nadie trae ownerName). */
+  showOwner?: boolean
 }
 
 /** Una fila de la vista de lista: nombre, propietario, fecha y tamaño. */
-export function FileListRow({ item, onOpen }: FileListRowProps) {
+export function FileListRow({
+  item,
+  onOpen,
+  showOwner = false,
+}: FileListRowProps) {
   const uploading = isUploadingItem(item)
 
   return (
@@ -47,9 +53,11 @@ export function FileListRow({ item, onOpen }: FileListRowProps) {
           )}
         </div>
       </TableCell>
-      <TableCell className="hidden py-2 text-muted-foreground md:table-cell">
-        {item.ownerName}
-      </TableCell>
+      {showOwner && (
+        <TableCell className="hidden py-2 text-muted-foreground md:table-cell">
+          {item.ownerName ?? "—"}
+        </TableCell>
+      )}
       <TableCell
         className="hidden whitespace-nowrap py-2 text-muted-foreground sm:table-cell"
         title={formatFullDate(item.createdAt)}

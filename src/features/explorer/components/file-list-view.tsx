@@ -37,6 +37,9 @@ export function FileListView({
   const open = (item: ExplorerItem) =>
     item.type === "folder" ? onNavigate(item.id) : onOpenFile(item)
 
+  // La API real no envía ownerName: si nadie lo trae, se oculta la columna.
+  const showOwner = items.some((item) => item.ownerName !== undefined)
+
   const sortableHead = (by: SortBy, headClassName?: string) => {
     const active = sort.by === by
     const Arrow = sort.dir === "asc" ? ArrowUp : ArrowDown
@@ -69,9 +72,11 @@ export function FileListView({
         <TableHeader>
           <TableRow className="hover:bg-transparent">
             {sortableHead("name")}
-            <TableHead className="hidden w-40 md:table-cell">
-              Propietario
-            </TableHead>
+            {showOwner && (
+              <TableHead className="hidden w-40 md:table-cell">
+                Propietario
+              </TableHead>
+            )}
             {sortableHead("date", "hidden w-32 sm:table-cell")}
             {sortableHead("size", "w-28 text-right")}
           </TableRow>
@@ -82,6 +87,7 @@ export function FileListView({
               key={`${item.type}-${item.id}`}
               item={item}
               onOpen={open}
+              showOwner={showOwner}
             />
           ))}
         </TableBody>

@@ -3,7 +3,8 @@ import { Users } from "lucide-react"
 import { cn } from "@/lib/utils"
 
 interface SharedBadgeProps {
-  shared: boolean
+  /** Si no viene (la API no lo informa), no se muestra nada. */
+  shared?: boolean
   className?: string
 }
 

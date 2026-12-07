@@ -31,9 +31,11 @@ export interface Breadcrumb {
 interface BaseItem {
   id: string
   name: string
-  ownerName: string
+  /** Opcional: si no viene, la UI oculta la columna Propietario. */
+  ownerName?: string
   permission: Permission
-  shared: boolean
+  /** Opcional: si no viene, no se muestra el ícono de compartido. */
+  shared?: boolean
   /** Fecha ISO 8601, por ejemplo "2026-12-07T14:00:00Z". */
   createdAt: string
 }
