@@ -331,6 +331,15 @@ const mockContents: Record<string, FolderContentsResponse> = {
         createdAt: "2026-10-12T09:00:00Z",
       },
       {
+        type: "folder",
+        id: "9",
+        name: "Borradores",
+        ownerName: "bob",
+        permission: "read",
+        shared: true,
+        createdAt: "2026-10-20T16:00:00Z",
+      },
+      {
         type: "file",
         id: "40",
         name: "enunciado-taller.pdf",
@@ -356,6 +365,17 @@ const mockContents: Record<string, FolderContentsResponse> = {
         createdAt: "2026-10-15T14:00:00Z",
       },
     ],
+  },
+  // Carpeta vacía con permiso de solo lectura.
+  "9": {
+    folder: {
+      id: "9",
+      name: "Borradores",
+      parentId: "4",
+      permission: "read",
+    },
+    breadcrumbs: [MI_UNIDAD, { id: "4", name: "Proyecto compartido" }],
+    items: [],
   },
   "5": {
     folder: {
