@@ -13,7 +13,7 @@ const MI_UNIDAD: Breadcrumb = { id: null, name: "Mi unidad" }
 
 const KB = 1024
 const MB = 1024 * KB
-const GB = 1024 * MB
+// Ningún archivo de ejemplo supera 50 MB, el límite de subida del proyecto.
 
 const rootItems: ExplorerItem[] = [
   {
@@ -93,7 +93,7 @@ const rootItems: ExplorerItem[] = [
     id: "13",
     name: "demo-proyecto.mp4",
     contentType: "video/mp4",
-    sizeBytes: Math.round(1.3 * GB),
+    sizeBytes: Math.round(42.7 * MB),
     ownerName: "alice",
     permission: "owner",
     shared: false,
@@ -131,7 +131,7 @@ const rootItems: ExplorerItem[] = [
     id: "16",
     name: "respaldo.zip",
     contentType: "application/zip",
-    sizeBytes: 640 * MB,
+    sizeBytes: 35 * MB,
     ownerName: "alice",
     permission: "owner",
     shared: false,
@@ -168,7 +168,7 @@ const rootItems: ExplorerItem[] = [
     id: "19",
     name: "subida-cancelada.mov",
     contentType: "video/quicktime",
-    sizeBytes: 200 * MB,
+    sizeBytes: 28 * MB,
     ownerName: "alice",
     permission: "owner",
     shared: false,

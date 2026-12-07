@@ -17,7 +17,7 @@ import type { FileKind } from "../utils/file-kind"
 
 const ICONS: Record<FileKind, { icon: LucideIcon; className: string }> = {
   folder: { icon: Folder, className: "fill-amber-400/30 text-amber-500" },
-  image: { icon: FileImage, className: "text-rose-500" },
+  image: { icon: FileImage, className: "text-fuchsia-500" },
   audio: { icon: FileAudio, className: "text-violet-500" },
   video: { icon: FileVideo, className: "text-orange-500" },
   pdf: { icon: FileText, className: "text-red-600" },
