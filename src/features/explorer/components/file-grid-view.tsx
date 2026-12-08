@@ -2,13 +2,16 @@ import { cn } from "@/lib/utils"
 
 import { FileGridCard } from "./file-grid-card"
 
-import type { ExplorerItem, FileItem, NavTarget } from "../types"
+import type { ExplorerItem } from "../types"
+import type { ItemAction } from "../utils/item-actions"
+import type { ItemActionHandler } from "./item-actions-menu"
 
 interface FileGridViewProps {
   /** Elementos ya filtrados y ordenados. */
   items: ExplorerItem[]
-  onNavigate: (target: NavTarget) => void
-  onOpenFile: (item: FileItem) => void
+  onOpen: (item: ExplorerItem) => void
+  getActions: (item: ExplorerItem) => ItemAction[]
+  onAction: ItemActionHandler
   className?: string
 }
 
@@ -17,15 +20,11 @@ const gridClass = "grid grid-cols-[repeat(auto-fill,minmax(10rem,1fr))] gap-3"
 /** Vista de cuadrícula: primero la sección de carpetas y luego la de archivos. */
 export function FileGridView({
   items,
-  onNavigate,
-  onOpenFile,
+  onOpen,
+  getActions,
+  onAction,
   className,
 }: FileGridViewProps) {
-  const open = (item: ExplorerItem) =>
-    item.type === "folder"
-      ? onNavigate({ kind: "folder", id: item.id })
-      : onOpenFile(item)
-
   const folders = items.filter((item) => item.type === "folder")
   const files = items.filter((item) => item.type === "file")
 
@@ -36,7 +35,12 @@ export function FileGridView({
         <ul className={gridClass}>
           {sectionItems.map((item) => (
             <li key={`${item.type}-${item.id}`}>
-              <FileGridCard item={item} onOpen={open} />
+              <FileGridCard
+                item={item}
+                onOpen={onOpen}
+                actions={getActions(item)}
+                onAction={onAction}
+              />
             </li>
           ))}
         </ul>
