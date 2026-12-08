@@ -5,7 +5,7 @@
  * src/features/upload tiene la misma lista de extensiones
  * (ALLOWED_EXTENSIONS); queda pendiente unificarlas en un solo lugar.
  */
-const MIME_BY_EXTENSION: Record<string, string> = {
+export const MIME_BY_EXTENSION: Readonly<Record<string, string>> = {
   // Imágenes
   png: "image/png",
   jpg: "image/jpeg",

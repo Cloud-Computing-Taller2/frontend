@@ -1,3 +1,5 @@
+import { mimeTypeFor } from "./mime-types"
+
 import type { ExplorerItem } from "../types"
 
 export type FileKind =
@@ -22,63 +24,26 @@ export const FILE_KIND_LABELS: Record<FileKind, string> = {
   other: "Archivo",
 }
 
+// Clasificación de los MIME de MIME_BY_EXTENSION (ver mime-types.ts) que
+// no se reconocen por su prefijo (image/*, audio/*, video/*).
 const DOCUMENT_TYPES = new Set([
   "application/msword",
   "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
   "application/vnd.oasis.opendocument.text",
-  "application/rtf",
   "text/plain",
   "text/markdown",
   // Presentaciones: no tienen tipo propio en la interfaz.
   "application/vnd.ms-powerpoint",
   "application/vnd.openxmlformats-officedocument.presentationml.presentation",
-  "application/vnd.oasis.opendocument.presentation",
 ])
 
 const SPREADSHEET_TYPES = new Set([
   "application/vnd.ms-excel",
   "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
-  "application/vnd.oasis.opendocument.spreadsheet",
   "text/csv",
-  "text/tab-separated-values",
 ])
 
-const EXTENSION_KINDS: Record<string, FileKind> = {
-  jpg: "image",
-  jpeg: "image",
-  png: "image",
-  gif: "image",
-  webp: "image",
-  svg: "image",
-  heic: "image",
-  mp3: "audio",
-  wav: "audio",
-  ogg: "audio",
-  m4a: "audio",
-  flac: "audio",
-  mp4: "video",
-  mov: "video",
-  webm: "video",
-  mkv: "video",
-  avi: "video",
-  pdf: "pdf",
-  doc: "document",
-  docx: "document",
-  odt: "document",
-  rtf: "document",
-  txt: "document",
-  md: "document",
-  ppt: "document",
-  pptx: "document",
-  odp: "document",
-  xls: "spreadsheet",
-  xlsx: "spreadsheet",
-  ods: "spreadsheet",
-  csv: "spreadsheet",
-  tsv: "spreadsheet",
-}
-
-function kindFromContentType(contentType: string): FileKind | null {
+export function kindFromContentType(contentType: string): FileKind | null {
   // Quita parámetros como "; charset=utf-8".
   const type = contentType.split(";")[0]?.trim().toLowerCase() ?? ""
 
@@ -91,15 +56,16 @@ function kindFromContentType(contentType: string): FileKind | null {
   return null
 }
 
+/** Tipo según la extensión, pasando por la tabla MIME del backend. */
 function kindFromName(name: string): FileKind | null {
-  const dot = name.lastIndexOf(".")
-  if (dot <= 0) return null
-  return EXTENSION_KINDS[name.slice(dot + 1).toLowerCase()] ?? null
+  const type = mimeTypeFor(name)
+  return type === null ? null : kindFromContentType(type)
 }
 
 /**
- * Tipo de un archivo según su contentType. Si el contentType es genérico
- * (por ejemplo application/octet-stream) se usa la extensión del nombre.
+ * Tipo de un archivo según su contentType. Si falta o es genérico (por
+ * ejemplo application/octet-stream), se usa el MIME de la extensión según
+ * la tabla del backend; una extensión fuera de la tabla da "other".
  */
 export function getFileKindFromFile(
   contentType: string,

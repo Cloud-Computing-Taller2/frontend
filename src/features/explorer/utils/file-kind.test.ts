@@ -1,8 +1,14 @@
 import { describe, expect, it } from "vite-plus/test"
 
-import { getFileKind, getFileKindFromFile } from "./file-kind"
+import {
+  getFileKind,
+  getFileKindFromFile,
+  kindFromContentType,
+} from "./file-kind"
+import { MIME_BY_EXTENSION } from "./mime-types"
 
 import type { FileItem, FolderItem } from "../types"
+import type { FileKind } from "./file-kind"
 
 const base = {
   id: "1",
@@ -84,5 +90,41 @@ describe("getFileKindFromFile", () => {
     )
     expect(getFileKindFromFile("", ".gitignore")).toBe("other")
     expect(getFileKindFromFile("", "LEEME")).toBe("other")
+  })
+})
+
+describe("tipo según la extensión (tabla MIME del backend)", () => {
+  it.each<[string, FileKind]>([
+    ["foto.png", "image"],
+    ["foto.JPG", "image"],
+    ["captura.raw", "image"],
+    ["animación.gif", "image"],
+    ["canción.mp3", "audio"],
+    ["nota-de-voz.aac", "audio"],
+    ["grabación.m4a", "audio"],
+    ["clip.webm", "video"],
+    ["película.mkv", "video"],
+    ["contrato.pdf", "pdf"],
+    ["informe.docx", "document"],
+    ["acta.md", "document"],
+    ["clase.pptx", "document"],
+    ["texto.odt", "document"],
+    ["presupuesto.xlsx", "spreadsheet"],
+    ["gastos.csv", "spreadsheet"],
+  ])("%s → %s", (name, expected) => {
+    expect(getFileKindFromFile("", name)).toBe(expected)
+    expect(getFileKindFromFile("application/octet-stream", name)).toBe(expected)
+  })
+
+  it("todos los MIME de la tabla tienen un tipo propio (ninguno es other)", () => {
+    for (const [extension, type] of Object.entries(MIME_BY_EXTENSION)) {
+      expect(kindFromContentType(type), extension).not.toBeNull()
+    }
+  })
+
+  it("una extensión fuera de la tabla da other", () => {
+    expect(getFileKindFromFile("", "dibujo.svg")).toBe("other")
+    expect(getFileKindFromFile("", "foto.heic")).toBe("other")
+    expect(getFileKindFromFile("", "respaldo.zip")).toBe("other")
   })
 })
