@@ -25,7 +25,6 @@ export const ROOT_FOLDER: CurrentFolder = {
   permission: "owner",
 }
 
-/** La API no informa propietario ni si está compartido: quedan sin definir. */
 export function fromFolderView(
   folder: ApiFolderView,
   permission: Permission,
@@ -34,7 +33,9 @@ export function fromFolderView(
     type: "folder",
     id: folder.id,
     name: folder.name,
+    ownerName: folder.owner.username,
     permission,
+    shared: folder.shared,
     createdAt: folder.createdAt,
   }
 }
@@ -51,7 +52,10 @@ export function fromFileView(
     contentType: file.contentType ?? "",
     sizeBytes: file.sizeBytes,
     status: file.status,
+    // Puede ser distinto al de la carpeta (archivo subido por un editor).
+    ownerName: file.owner.username,
     permission,
+    shared: file.shared,
     createdAt: file.createdAt,
   }
 }

@@ -9,14 +9,29 @@ import {
   ROOT_FOLDER,
 } from "./adapters"
 
-import type { ApiFileView, ApiFolderContents, ApiFolderView } from "./types"
+import type {
+  ApiFileView,
+  ApiFolderContents,
+  ApiFolderView,
+  ApiOwnerRef,
+} from "./types"
 
-const folderView = (id: string, name: string): ApiFolderView => ({
+const alice: ApiOwnerRef = { id: "42", username: "alice" }
+const bob: ApiOwnerRef = { id: "43", username: "bob" }
+
+const folderView = (
+  id: string,
+  name: string,
+  overrides: Partial<ApiFolderView> = {},
+): ApiFolderView => ({
   id,
   name,
   parentId: "3",
-  ownerId: "42",
+  ownerId: alice.id,
   createdAt: "2026-12-07T14:00:00Z",
+  owner: alice,
+  shared: false,
+  ...overrides,
 })
 
 const fileView = (
@@ -31,6 +46,8 @@ const fileView = (
   sizeBytes: 204800,
   status: "ready",
   createdAt: "2026-12-07T14:05:00Z",
+  owner: alice,
+  shared: false,
   ...overrides,
 })
 
@@ -39,29 +56,36 @@ const contents: ApiFolderContents = {
     id: "3",
     name: "Contratos",
     parentId: "1",
-    ownerId: "42",
+    ownerId: alice.id,
     createdAt: "2026-12-01T10:00:00Z",
+    owner: alice,
+    shared: true,
   },
+  ancestors: [{ id: "1", name: "Documentos" }],
   permission: "edit",
   folders: [folderView("7", "2026")],
   files: [fileView("1", "contrato-2026.pdf")],
 }
 
 describe("fromFolderView", () => {
-  it("convierte una carpeta sin propietario ni compartido", () => {
-    expect(fromFolderView(folderView("7", "2026"), "read")).toEqual({
+  it("convierte una carpeta con propietario y compartido", () => {
+    expect(
+      fromFolderView(folderView("7", "2026", { shared: true }), "read"),
+    ).toEqual({
       type: "folder",
       id: "7",
       name: "2026",
+      ownerName: "alice",
       permission: "read",
+      shared: true,
       createdAt: "2026-12-07T14:00:00Z",
     })
   })
 
-  it("no expone ownerId", () => {
-    expect(fromFolderView(folderView("7", "2026"), "owner")).not.toHaveProperty(
-      "ownerId",
-    )
+  it("no expone ownerId ni el objeto owner", () => {
+    const item = fromFolderView(folderView("7", "2026"), "owner")
+    expect(item).not.toHaveProperty("ownerId")
+    expect(item).not.toHaveProperty("owner")
   })
 })
 
@@ -74,9 +98,16 @@ describe("fromFileView", () => {
       contentType: "application/pdf",
       sizeBytes: 204800,
       status: "ready",
+      ownerName: "alice",
       permission: "owner",
+      shared: false,
       createdAt: "2026-12-07T14:05:00Z",
     })
+  })
+
+  it("usa el owner del archivo aunque sea distinto al de la carpeta", () => {
+    const item = fromFileView(fileView("1", "a.pdf", { owner: bob }), "edit")
+    expect(item.ownerName).toBe("bob")
   })
 
   it("convierte contentType null en cadena vacía", () => {
@@ -117,6 +148,18 @@ describe("fromFolderContents", () => {
 
   it("aplica el permiso de la carpeta a cada elemento", () => {
     expect(result.items.every((i) => i.permission === "edit")).toBe(true)
+  })
+
+  it("cada elemento conserva su propio owner y shared", () => {
+    const mixed = fromFolderContents({
+      ...contents,
+      folders: [folderView("7", "2026", { shared: true })],
+      files: [fileView("1", "de-bob.pdf", { owner: bob })],
+    })
+    expect(mixed.items.map((i) => [i.name, i.ownerName, i.shared])).toEqual([
+      ["2026", "alice", true],
+      ["de-bob.pdf", "bob", false],
+    ])
   })
 
   it("una carpeta vacía produce items vacíos", () => {

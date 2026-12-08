@@ -1,8 +1,11 @@
 /**
  * Datos de ejemplo con la forma REAL de la API (sin llamar al backend).
  * Se guardan como "tablas" y las funciones arman las respuestas de
- * GET /folders y GET /folders/:id/contents, que luego pasan por adapters.ts
- * igual que pasará con la API.
+ * GET /folders y GET /folders/:id/contents para un usuario, que luego pasan
+ * por adapters.ts igual que pasará con la API.
+ *
+ * Usuarios: alice (por defecto) y bob. bob ve "Contratos" de alice porque
+ * se la compartieron en solo lectura (escenario de entrada directa).
  *
  * Ningún archivo de ejemplo supera 50 MB, el límite de subida del proyecto.
  */
@@ -11,6 +14,7 @@ import type {
   ApiFileView,
   ApiFolderContents,
   ApiFolderView,
+  ApiOwnerRef,
   ApiRootFolders,
   Permission,
 } from "./types"
@@ -18,12 +22,25 @@ import type {
 const KB = 1024
 const MB = 1024 * KB
 
-/** Usuario actual (alice) y otra persona que comparte con ella (bob). */
-const ME = "1"
-const BOB = "2"
+export const MOCK_USERS = {
+  alice: { id: "1", username: "alice" },
+  bob: { id: "2", username: "bob" },
+} as const satisfies Record<string, ApiOwnerRef>
 
-/** Carpeta + permiso del usuario actual sobre ella (lo calcula el backend). */
-type MockFolder = ApiFolderView & { permission: Permission }
+export type MockUser = keyof typeof MOCK_USERS
+
+const ALICE = MOCK_USERS.alice.id
+const BOB = MOCK_USERS.bob.id
+
+interface MockFolder {
+  id: string
+  name: string
+  parentId: string | null
+  ownerId: string
+  createdAt: string
+}
+
+type MockFile = Omit<ApiFileView, "owner" | "shared"> & { ownerId: string }
 
 const folders: MockFolder[] = [
   // Carpetas raíz de alice
@@ -31,60 +48,52 @@ const folders: MockFolder[] = [
     id: "1",
     name: "Documentos",
     parentId: null,
-    ownerId: ME,
+    ownerId: ALICE,
     createdAt: "2026-11-02T10:15:00Z",
-    permission: "owner",
   },
   {
     id: "2",
     name: "Fotos",
     parentId: null,
-    ownerId: ME,
+    ownerId: ALICE,
     createdAt: "2026-11-20T18:30:00Z",
-    permission: "owner",
   },
   {
     id: "5",
     name: "Carpeta vacía",
     parentId: null,
-    ownerId: ME,
+    ownerId: ALICE,
     createdAt: "2026-12-06T22:45:00Z",
-    permission: "owner",
   },
   {
     id: "6",
     name: "Varios",
     parentId: null,
-    ownerId: ME,
+    ownerId: ALICE,
     createdAt: "2026-11-10T09:00:00Z",
-    permission: "owner",
   },
   // Subcarpetas de alice
   {
     id: "3",
     name: "Contratos",
     parentId: "1",
-    ownerId: ME,
+    ownerId: ALICE,
     createdAt: "2026-11-03T09:00:00Z",
-    permission: "owner",
   },
   {
     id: "7",
     name: "2026",
     parentId: "3",
-    ownerId: ME,
+    ownerId: ALICE,
     createdAt: "2026-12-07T14:00:00Z",
-    permission: "owner",
   },
-  // Carpeta de bob compartida con alice en solo lectura. No aparece en
-  // GET /folders (que solo trae las carpetas raíz propias): se entra por id.
+  // Carpeta raíz de bob, compartida con alice en solo lectura.
   {
     id: "4",
     name: "Proyecto compartido",
     parentId: null,
     ownerId: BOB,
     createdAt: "2026-10-11T09:00:00Z",
-    permission: "read",
   },
   {
     id: "9",
@@ -92,16 +101,25 @@ const folders: MockFolder[] = [
     parentId: "4",
     ownerId: BOB,
     createdAt: "2026-10-20T16:00:00Z",
-    permission: "read",
   },
 ]
 
-const files: ApiFileView[] = [
+/** Shares directos vigentes sobre carpetas. */
+const shares: { folderId: string; userId: string; permission: Permission }[] = [
+  { folderId: "4", userId: ALICE, permission: "read" },
+  { folderId: "3", userId: BOB, permission: "read" },
+]
+
+/** Archivos con share directo (no da acceso en estos datos: solo el ícono). */
+const sharedFileIds = new Set(["1", "11"])
+
+const files: MockFile[] = [
   // Documentos (1)
   {
     id: "20",
     name: "currículum.pdf",
     folderId: "1",
+    ownerId: ALICE,
     contentType: "application/pdf",
     sizeBytes: 230 * KB,
     status: "ready",
@@ -111,6 +129,7 @@ const files: ApiFileView[] = [
     id: "21",
     name: "gastos.csv",
     folderId: "1",
+    ownerId: ALICE,
     contentType: "text/csv",
     sizeBytes: 14 * KB,
     status: "ready",
@@ -121,6 +140,7 @@ const files: ApiFileView[] = [
     id: "1",
     name: "contrato-2026.pdf",
     folderId: "3",
+    ownerId: ALICE,
     contentType: "application/pdf",
     sizeBytes: 204800,
     status: "ready",
@@ -131,6 +151,7 @@ const files: ApiFileView[] = [
     id: "30",
     name: "atardecer.png",
     folderId: "2",
+    ownerId: ALICE,
     contentType: "image/png",
     sizeBytes: Math.round(4.8 * MB),
     status: "ready",
@@ -140,6 +161,7 @@ const files: ApiFileView[] = [
     id: "31",
     name: "perfil.webp",
     folderId: "2",
+    ownerId: ALICE,
     contentType: "image/webp",
     sizeBytes: 96 * KB,
     status: "ready",
@@ -149,6 +171,7 @@ const files: ApiFileView[] = [
     id: "32",
     name: "panorámica.jpg",
     folderId: "2",
+    ownerId: ALICE,
     contentType: "image/jpeg",
     sizeBytes: Math.round(12.6 * MB),
     status: "uploading",
@@ -159,6 +182,7 @@ const files: ApiFileView[] = [
     id: "10",
     name: "presentación-final.pdf",
     folderId: "6",
+    ownerId: ALICE,
     contentType: "application/pdf",
     sizeBytes: Math.round(3.4 * MB),
     status: "ready",
@@ -168,6 +192,7 @@ const files: ApiFileView[] = [
     id: "11",
     name: "vacaciones.jpg",
     folderId: "6",
+    ownerId: ALICE,
     contentType: "image/jpeg",
     sizeBytes: Math.round(2.1 * MB),
     status: "ready",
@@ -177,6 +202,7 @@ const files: ApiFileView[] = [
     id: "12",
     name: "podcast-episodio-3.mp3",
     folderId: "6",
+    ownerId: ALICE,
     contentType: "audio/mpeg",
     sizeBytes: 48 * MB,
     status: "ready",
@@ -186,6 +212,7 @@ const files: ApiFileView[] = [
     id: "13",
     name: "demo-proyecto.mp4",
     folderId: "6",
+    ownerId: ALICE,
     contentType: "video/mp4",
     sizeBytes: Math.round(42.7 * MB),
     status: "uploading",
@@ -195,6 +222,7 @@ const files: ApiFileView[] = [
     id: "14",
     name: "informe-semestral.docx",
     folderId: "6",
+    ownerId: ALICE,
     contentType:
       "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
     sizeBytes: 87 * KB,
@@ -205,6 +233,7 @@ const files: ApiFileView[] = [
     id: "15",
     name: "presupuesto-2027.xlsx",
     folderId: "6",
+    ownerId: ALICE,
     contentType:
       "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
     sizeBytes: 152 * KB,
@@ -215,6 +244,7 @@ const files: ApiFileView[] = [
     id: "16",
     name: "respaldo.zip",
     folderId: "6",
+    ownerId: ALICE,
     contentType: "application/zip",
     sizeBytes: 35 * MB,
     status: "ready",
@@ -224,6 +254,7 @@ const files: ApiFileView[] = [
     id: "17",
     name: "notas.txt",
     folderId: "6",
+    ownerId: ALICE,
     contentType: "text/plain",
     sizeBytes: 512,
     status: "ready",
@@ -234,6 +265,7 @@ const files: ApiFileView[] = [
     id: "22",
     name: "diagrama.svg",
     folderId: "6",
+    ownerId: ALICE,
     contentType: null,
     sizeBytes: 18 * KB,
     status: "ready",
@@ -244,6 +276,7 @@ const files: ApiFileView[] = [
     id: "18",
     name: "subida-fallida.png",
     folderId: "6",
+    ownerId: ALICE,
     contentType: "image/png",
     sizeBytes: 900 * KB,
     status: "error",
@@ -253,6 +286,7 @@ const files: ApiFileView[] = [
     id: "19",
     name: "subida-cancelada.mov",
     folderId: "6",
+    ownerId: ALICE,
     contentType: "video/quicktime",
     sizeBytes: 28 * MB,
     status: "cancelled",
@@ -263,6 +297,7 @@ const files: ApiFileView[] = [
     id: "40",
     name: "enunciado-taller.pdf",
     folderId: "4",
+    ownerId: BOB,
     contentType: "application/pdf",
     sizeBytes: Math.round(1.2 * MB),
     status: "ready",
@@ -272,6 +307,7 @@ const files: ApiFileView[] = [
     id: "41",
     name: "planificación.xlsx",
     folderId: "4",
+    ownerId: BOB,
     contentType:
       "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
     sizeBytes: 45 * KB,
@@ -280,28 +316,85 @@ const files: ApiFileView[] = [
   },
 ]
 
-/** Quita el permiso: la API no lo incluye dentro de cada FolderView. */
-function toView(folder: MockFolder): ApiFolderView {
-  const { id, name, parentId, ownerId, createdAt } = folder
-  return { id, name, parentId, ownerId, createdAt }
+const userRef = (id: string): ApiOwnerRef =>
+  Object.values(MOCK_USERS).find((u) => u.id === id) ?? {
+    id,
+    username: "desconocido",
+  }
+
+const findFolder = (id: string) => folders.find((f) => f.id === id)
+
+/** La carpeta y sus padres, de la más cercana a la más alta. */
+function chainOf(folder: MockFolder): MockFolder[] {
+  const chain = [folder]
+  let parent = folder.parentId ? findFolder(folder.parentId) : undefined
+  while (parent) {
+    chain.push(parent)
+    parent = parent.parentId ? findFolder(parent.parentId) : undefined
+  }
+  return chain
 }
 
-/** GET /folders */
-export function getMockRootFolders(): ApiRootFolders {
+/**
+ * Permiso del usuario y carpeta visible más alta: la raíz si es owner, o
+ * la carpeta compartida más cercana. null si no tiene acceso.
+ */
+function accessOf(
+  folder: MockFolder,
+  userId: string,
+): { permission: Permission; top: MockFolder } | null {
+  const chain = chainOf(folder)
+  if (folder.ownerId === userId) {
+    return { permission: "owner", top: chain[chain.length - 1] ?? folder }
+  }
+  for (const ancestor of chain) {
+    const share = shares.find(
+      (s) => s.folderId === ancestor.id && s.userId === userId,
+    )
+    if (share) return { permission: share.permission, top: ancestor }
+  }
+  return null
+}
+
+function toFolderView(folder: MockFolder, isTop = false): ApiFolderView {
+  return {
+    id: folder.id,
+    name: folder.name,
+    // Lo más alto que ve el usuario viene con parentId null.
+    parentId: isTop ? null : folder.parentId,
+    ownerId: folder.ownerId,
+    createdAt: folder.createdAt,
+    owner: userRef(folder.ownerId),
+    shared: shares.some((s) => s.folderId === folder.id),
+  }
+}
+
+function toFileView({ ownerId, ...file }: MockFile): ApiFileView {
+  return {
+    ...file,
+    owner: userRef(ownerId),
+    shared: sharedFileIds.has(file.id),
+  }
+}
+
+/** GET /folders: carpetas raíz propias del usuario. */
+export function getMockRootFolders(asUser: MockUser = "alice"): ApiRootFolders {
+  const userId = MOCK_USERS[asUser].id
   return folders
-    .filter((f) => f.parentId === null && f.ownerId === ME)
-    .map(toView)
+    .filter((f) => f.parentId === null && f.ownerId === userId)
+    .map((f) => toFolderView(f))
 }
 
-/** GET /folders/:id/contents. Devuelve un ApiError si el id no sirve. */
+/** GET /folders/:id/contents. Devuelve un ApiError si no se puede ver. */
 export function getMockFolderContents(
   id: string,
+  asUser: MockUser = "alice",
 ): ApiFolderContents | ApiError {
   if (!/^\d+$/.test(id)) {
     return { code: "INVALID_ID", message: "El identificador no es válido." }
   }
 
-  const folder = folders.find((f) => f.id === id)
+  const folder = findFolder(id)
   if (!folder) {
     return {
       code: "FOLDER_NOT_FOUND",
@@ -309,10 +402,27 @@ export function getMockFolderContents(
     }
   }
 
+  // Sin ningún acceso, el backend responde 404 para no revelar que existe.
+  const access = accessOf(folder, MOCK_USERS[asUser].id)
+  if (!access) {
+    return { code: "RESOURCE_NOT_FOUND", message: "El recurso no existe" }
+  }
+
+  // Padres visibles, desde el más alto hasta el padre directo.
+  const chain = chainOf(folder)
+  const topIndex = chain.indexOf(access.top)
+  const ancestors = chain
+    .slice(1, topIndex + 1)
+    .reverse()
+    .map((f) => ({ id: f.id, name: f.name }))
+
   return {
-    folder: toView(folder),
-    permission: folder.permission,
-    folders: folders.filter((f) => f.parentId === id).map(toView),
-    files: files.filter((f) => f.folderId === id),
+    folder: toFolderView(folder, folder === access.top),
+    ancestors,
+    permission: access.permission,
+    folders: folders
+      .filter((f) => f.parentId === id)
+      .map((f) => toFolderView(f)),
+    files: files.filter((f) => f.folderId === id).map(toFileView),
   }
 }

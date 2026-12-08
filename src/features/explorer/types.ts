@@ -20,16 +20,31 @@ export type FileStatus =
 
 // ─── 1. Tipos de la API ─────────────────────────────────────────────────
 
-/** Los ids vienen de BIGINT de Postgres, por eso son string. */
+/** OwnerRef del backend. */
+export interface ApiOwnerRef {
+  id: string
+  username: string
+}
+
+/**
+ * FolderItem del backend (src/folders/folders.service.ts). Aquí se llama
+ * ApiFolderView para no confundirlo con FolderItem del modelo de la UI.
+ * Los ids vienen de BIGINT de Postgres, por eso son string.
+ */
 export interface ApiFolderView {
   id: string
   name: string
+  /** null si es raíz o si es lo más alto que le compartieron al usuario. */
   parentId: string | null
   ownerId: string
   /** Fecha ISO 8601. */
   createdAt: string
+  owner: ApiOwnerRef
+  /** true solo si tiene shares directos vigentes (no heredados). */
+  shared: boolean
 }
 
+/** FileItem del backend. Su owner puede ser distinto al de la carpeta. */
 export interface ApiFileView {
   id: string
   name: string
@@ -39,11 +54,24 @@ export interface ApiFileView {
   status: FileStatus
   /** Fecha ISO 8601. */
   createdAt: string
+  owner: ApiOwnerRef
+  /** true solo si tiene shares directos vigentes (no heredados). */
+  shared: boolean
+}
+
+export interface ApiAncestor {
+  id: string
+  name: string
 }
 
 /** GET /folders/:id/contents */
 export interface ApiFolderContents {
   folder: ApiFolderView
+  /**
+   * Desde la carpeta visible más alta hasta la carpeta padre, sin incluir
+   * la actual. Vacío si la carpeta es raíz o lo más alto compartido.
+   */
+  ancestors: ApiAncestor[]
   /** Permiso del usuario sobre la carpeta; aplica a todo su contenido. */
   permission: Permission
   folders: ApiFolderView[]
@@ -63,10 +91,13 @@ export interface ApiDownload {
 }
 
 export type ApiErrorCode =
+  /** 404: el usuario no tiene ningún acceso (no se revela que existe). */
+  | "RESOURCE_NOT_FOUND"
   | "FOLDER_NOT_FOUND"
   | "FILE_NOT_FOUND"
   | "DUPLICATE_NAME"
   | "INVALID_NAME"
+  /** 403: tiene acceso, pero no el nivel suficiente para la acción. */
   | "FORBIDDEN"
   | "FOLDER_TOO_DEEP"
   | "EXTENSION_CHANGE_NOT_ALLOWED"
