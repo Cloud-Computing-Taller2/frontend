@@ -12,7 +12,7 @@ import { cn } from "@/lib/utils"
 import { nextSort, SORT_LABELS } from "../utils/sort-items"
 import { FileListRow } from "./file-list-row"
 
-import type { ExplorerItem, FileItem, FolderId } from "../types"
+import type { ExplorerItem, FileItem, NavTarget } from "../types"
 import type { SortBy, SortState } from "../utils/sort-items"
 
 interface FileListViewProps {
@@ -20,7 +20,7 @@ interface FileListViewProps {
   items: ExplorerItem[]
   sort: SortState
   onSortChange: (sort: SortState) => void
-  onNavigate: (folderId: FolderId) => void
+  onNavigate: (target: NavTarget) => void
   onOpenFile: (item: FileItem) => void
   className?: string
 }
@@ -35,9 +35,11 @@ export function FileListView({
   className,
 }: FileListViewProps) {
   const open = (item: ExplorerItem) =>
-    item.type === "folder" ? onNavigate(item.id) : onOpenFile(item)
+    item.type === "folder"
+      ? onNavigate({ kind: "folder", id: item.id })
+      : onOpenFile(item)
 
-  // La API real no envía ownerName: si nadie lo trae, se oculta la columna.
+  // Si ningún elemento trae ownerName, se oculta la columna Propietario.
   const showOwner = items.some((item) => item.ownerName !== undefined)
 
   const sortableHead = (by: SortBy, headClassName?: string) => {

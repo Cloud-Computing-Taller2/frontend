@@ -2,34 +2,45 @@ import { ChevronRight } from "lucide-react"
 
 import { cn } from "@/lib/utils"
 
-import type { Breadcrumb, CurrentFolder, FolderId } from "../types"
+import type { NavPathItem, NavTarget } from "../types"
 
 interface ExplorerBreadcrumbsProps {
-  /** Ancestros de la carpeta actual, desde "Mi unidad". */
-  breadcrumbs: Breadcrumb[]
-  current: Pick<CurrentFolder, "id" | "name">
-  onNavigate: (folderId: FolderId) => void
+  /** Ruta de navegación hasta la carpeta padre (FolderContents.path). */
+  path: NavPathItem[]
+  /** Nombre de la carpeta actual, que se muestra al final. */
+  currentName: string
+  onNavigate: (target: NavTarget) => void
   className?: string
 }
 
-/** Migas de pan: "Mi unidad › Documentos › Contratos". La última no es clicable. */
+function targetKey(target: NavTarget): string {
+  return target.kind === "folder" ? `folder-${target.id}` : target.kind
+}
+
+/**
+ * Ruta de navegación: "Mi unidad › Documentos › Contratos" o
+ * "Compartido conmigo › Contratos". La carpeta actual no es clicable.
+ */
 export function ExplorerBreadcrumbs({
-  breadcrumbs,
-  current,
+  path,
+  currentName,
   onNavigate,
   className,
 }: ExplorerBreadcrumbsProps) {
   return (
-    <nav aria-label="Ruta de la carpeta" className={cn("min-w-0", className)}>
+    <nav aria-label="Ruta de navegación" className={cn("min-w-0", className)}>
       <ol className="flex flex-wrap items-center gap-1 text-lg">
-        {breadcrumbs.map((crumb) => (
-          <li key={crumb.id ?? "root"} className="flex min-w-0 items-center">
+        {path.map((item) => (
+          <li
+            key={targetKey(item.target)}
+            className="flex min-w-0 items-center"
+          >
             <button
               type="button"
-              onClick={() => onNavigate(crumb.id)}
+              onClick={() => onNavigate(item.target)}
               className="max-w-48 truncate rounded-md px-2 py-1 text-muted-foreground transition-colors hover:bg-accent hover:text-accent-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
             >
-              {crumb.name}
+              {item.name}
             </button>
             <ChevronRight
               aria-hidden
@@ -42,7 +53,7 @@ export function ExplorerBreadcrumbs({
             aria-current="page"
             className="block max-w-64 truncate px-2 py-1 font-medium"
           >
-            {current.name}
+            {currentName}
           </span>
         </li>
       </ol>

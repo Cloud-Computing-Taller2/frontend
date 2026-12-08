@@ -2,12 +2,12 @@ import { cn } from "@/lib/utils"
 
 import { FileGridCard } from "./file-grid-card"
 
-import type { ExplorerItem, FileItem, FolderId } from "../types"
+import type { ExplorerItem, FileItem, NavTarget } from "../types"
 
 interface FileGridViewProps {
   /** Elementos ya filtrados y ordenados. */
   items: ExplorerItem[]
-  onNavigate: (folderId: FolderId) => void
+  onNavigate: (target: NavTarget) => void
   onOpenFile: (item: FileItem) => void
   className?: string
 }
@@ -22,7 +22,9 @@ export function FileGridView({
   className,
 }: FileGridViewProps) {
   const open = (item: ExplorerItem) =>
-    item.type === "folder" ? onNavigate(item.id) : onOpenFile(item)
+    item.type === "folder"
+      ? onNavigate({ kind: "folder", id: item.id })
+      : onOpenFile(item)
 
   const folders = items.filter((item) => item.type === "folder")
   const files = items.filter((item) => item.type === "file")

@@ -15,7 +15,7 @@ import { DEFAULT_SORT, sortItems } from "./utils/sort-items"
 import { getVisibleItems } from "./utils/visible-items"
 
 import type { ExplorerView } from "./components/explorer-toolbar"
-import type { Breadcrumb, FileItem, FolderContents, FolderId } from "./types"
+import type { FileItem, FolderContents, NavTarget } from "./types"
 import type { SortState } from "./utils/sort-items"
 
 export type ExplorerStatus = "loading" | "error" | "success"
@@ -23,8 +23,6 @@ export type ExplorerStatus = "loading" | "error" | "success"
 export interface ExplorerPageProps {
   /** Contenido ya adaptado (ver adapters.ts). Puede faltar mientras carga. */
   data?: FolderContents
-  /** Ancestros de la carpeta actual; normalmente de useBreadcrumbTrail. */
-  breadcrumbs: Breadcrumb[]
   status: ExplorerStatus
   /**
    * Textos del estado de error; si se omiten se usan los genéricos.
@@ -34,7 +32,11 @@ export interface ExplorerPageProps {
   errorMessage?: string
   /** Si se entrega, el estado de error muestra "Reintentar". */
   onRetry?: () => void
-  onNavigate: (folderId: FolderId) => void
+  /**
+   * Destino elegido: Mi unidad, Compartido conmigo (pantalla de otro módulo)
+   * o una carpeta. La ruta oficial decide adónde navegar.
+   */
+  onNavigate: (target: NavTarget) => void
   /** Se llama al abrir un archivo listo. En la etapa 2 será la descarga. */
   onOpenFile: (item: FileItem) => void
   defaultView?: ExplorerView
@@ -43,13 +45,12 @@ export interface ExplorerPageProps {
 }
 
 /**
- * Pantalla del explorador: migas de pan, barra de orden y vista, y el
+ * Pantalla del explorador: ruta de navegación, barra de orden y vista, y el
  * contenido de la carpeta en lista o cuadrícula con sus estados de carga,
  * vacío y error. No obtiene datos: los recibe por props.
  */
 export function ExplorerPage({
   data,
-  breadcrumbs,
   status,
   errorTitle,
   errorMessage,
@@ -111,8 +112,8 @@ export function ExplorerPage({
       <div className="flex flex-wrap items-center justify-between gap-3 border-b pb-3">
         {data ? (
           <ExplorerBreadcrumbs
-            breadcrumbs={breadcrumbs}
-            current={data.folder}
+            path={data.path}
+            currentName={data.folder.name}
             onNavigate={onNavigate}
           />
         ) : status === "loading" ? (
