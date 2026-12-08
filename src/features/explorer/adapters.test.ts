@@ -5,9 +5,7 @@ import {
   fromFileView,
   fromFolderContents,
   fromFolderView,
-  fromRootFolders,
   isApiError,
-  ROOT_FOLDER,
   ROOT_PATH_ITEM,
   SHARED_PATH_ITEM,
 } from "./adapters"
@@ -141,6 +139,7 @@ describe("fromFolderContents", () => {
       name: "Contratos",
       parentId: "1",
       permission: "edit",
+      isRoot: false,
     })
   })
 
@@ -182,44 +181,81 @@ describe("fromFolderContents", () => {
 })
 
 describe("buildNavigationPath", () => {
-  const ancestors = [
-    { id: "1", name: "Documentos" },
-    { id: "3", name: "Contratos" },
-  ]
+  const myRoot = { id: "100", name: "Mi unidad" }
+  const docs = { id: "1", name: "Documentos" }
 
-  it("owner: Mi unidad seguido de los ancestros", () => {
+  it("owner: el primer ancestro (Mi unidad) navega a root, el resto a carpetas", () => {
     expect(
-      buildNavigationPath({ ...contents, permission: "owner", ancestors }),
+      buildNavigationPath({
+        ...contents,
+        permission: "owner",
+        ancestors: [myRoot, docs],
+      }),
     ).toEqual([
       { target: { kind: "root" }, name: "Mi unidad" },
       { target: { kind: "folder", id: "1" }, name: "Documentos" },
-      { target: { kind: "folder", id: "3" }, name: "Contratos" },
     ])
+  })
+
+  it("owner en primer nivel: solo Mi unidad", () => {
+    expect(
+      buildNavigationPath({
+        ...contents,
+        permission: "owner",
+        ancestors: [myRoot],
+      }),
+    ).toEqual([ROOT_PATH_ITEM])
+  })
+
+  it('usa "Mi unidad" aunque el servidor mande otro nombre para la raíz', () => {
+    expect(
+      buildNavigationPath({
+        ...contents,
+        permission: "owner",
+        ancestors: [{ id: "100", name: "My Drive" }, docs],
+      })[0],
+    ).toEqual(ROOT_PATH_ITEM)
+  })
+
+  it("owner: no antepone nada ni usa el id real de Mi unidad", () => {
+    const path = buildNavigationPath({
+      ...contents,
+      permission: "owner",
+      ancestors: [myRoot, docs],
+    })
+    expect(path).toHaveLength(2)
+    expect(
+      path.some((p) => p.target.kind === "folder" && p.target.id === "100"),
+    ).toBe(false)
   })
 
   it.each(["edit", "read"] as const)(
     "%s: Compartido conmigo seguido de los ancestros",
     (permission) => {
       expect(
-        buildNavigationPath({ ...contents, permission, ancestors }),
+        buildNavigationPath({ ...contents, permission, ancestors: [docs] }),
       ).toEqual([
         { target: { kind: "shared" }, name: "Compartido conmigo" },
         { target: { kind: "folder", id: "1" }, name: "Documentos" },
-        { target: { kind: "folder", id: "3" }, name: "Contratos" },
       ])
     },
   )
-
-  it("owner sin ancestros (carpeta raíz): solo Mi unidad", () => {
-    expect(
-      buildNavigationPath({ ...contents, permission: "owner", ancestors: [] }),
-    ).toEqual([ROOT_PATH_ITEM])
-  })
 
   it("compartida sin ancestros (entrada directa): solo Compartido conmigo", () => {
     expect(
       buildNavigationPath({ ...contents, permission: "read", ancestors: [] }),
     ).toEqual([SHARED_PATH_ITEM])
+  })
+
+  it("Mi unidad (isRoot): ruta vacía", () => {
+    expect(
+      buildNavigationPath({
+        ...contents,
+        folder: { ...contents.folder, isRoot: true, parentId: null },
+        permission: "owner",
+        ancestors: [],
+      }),
+    ).toEqual([])
   })
 
   it("no incluye la carpeta actual", () => {
@@ -232,26 +268,45 @@ describe("buildNavigationPath", () => {
   })
 })
 
-describe("fromRootFolders", () => {
-  it('arma "Mi unidad" con id null y permiso owner', () => {
-    const result = fromRootFolders([folderView("1", "Documentos")])
-    expect(result.folder).toEqual(ROOT_FOLDER)
-    expect(result.path).toEqual([])
-    expect(result.folder).toMatchObject({ id: null, name: "Mi unidad" })
+describe("fromFolderContents con Mi unidad", () => {
+  const root = fromFolderContents({
+    folder: folderView("100", "Mi unidad", { parentId: null, isRoot: true }),
+    ancestors: [],
+    permission: "owner",
+    folders: [folderView("1", "Documentos", { parentId: "100" })],
+    files: [fileView("10", "suelto.pdf", { folderId: "100" })],
   })
 
-  it("todas las carpetas raíz quedan con permiso owner", () => {
-    const result = fromRootFolders([
-      folderView("1", "Documentos"),
-      folderView("2", "Fotos"),
+  it("adapta la raíz como una carpeta más, con su id real", () => {
+    expect(root.folder).toEqual({
+      id: "100",
+      name: "Mi unidad",
+      parentId: null,
+      permission: "owner",
+      isRoot: true,
+    })
+  })
+
+  it("la ruta de navegación queda vacía", () => {
+    expect(root.path).toEqual([])
+  })
+
+  it("incluye archivos sueltos junto a las carpetas", () => {
+    expect(root.items.map((i) => `${i.type}-${i.id}`)).toEqual([
+      "folder-1",
+      "file-10",
     ])
-    expect(result.items).toHaveLength(2)
-    expect(result.items.every((i) => i.type === "folder")).toBe(true)
-    expect(result.items.every((i) => i.permission === "owner")).toBe(true)
   })
 
-  it("sin carpetas raíz produce items vacíos", () => {
-    expect(fromRootFolders([]).items).toEqual([])
+  it('muestra "Mi unidad" aunque el servidor mande otro nombre', () => {
+    const renamed = fromFolderContents({
+      folder: folderView("100", "My Drive", { parentId: null, isRoot: true }),
+      ancestors: [],
+      permission: "owner",
+      folders: [],
+      files: [],
+    })
+    expect(renamed.folder.name).toBe("Mi unidad")
   })
 })
 

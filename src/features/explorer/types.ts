@@ -80,9 +80,6 @@ export interface ApiFolderContents {
   files: ApiFileView[]
 }
 
-/** GET /folders → carpetas raíz del usuario (es owner de todas). */
-export type ApiRootFolders = ApiFolderView[]
-
 /** GET /files/:id/download */
 export interface ApiDownload {
   url: string
@@ -116,15 +113,15 @@ export interface ApiError {
 
 // ─── 2. Modelo de la UI ─────────────────────────────────────────────────
 
-/** La raíz ("Mi unidad") tiene id null. */
-export type FolderId = string | null
-
 /** Carpeta cuyo contenido se está mostrando. */
 export interface CurrentFolder {
-  id: FolderId
+  id: string
   name: string
-  parentId: FolderId
+  /** null si es "Mi unidad" o lo más alto que le compartieron al usuario. */
+  parentId: string | null
   permission: Permission
+  /** true si es "Mi unidad" (la raíz real del usuario). */
+  isRoot: boolean
 }
 
 interface BaseItem {

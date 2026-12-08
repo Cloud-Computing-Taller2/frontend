@@ -7,8 +7,6 @@ import type {
   ApiFileView,
   ApiFolderContents,
   ApiFolderView,
-  ApiRootFolders,
-  CurrentFolder,
   FileItem,
   FolderContents,
   FolderItem,
@@ -17,20 +15,13 @@ import type {
 } from "./types"
 
 // ─── "Mi unidad" y "Compartido conmigo" ─────────────────────────────────
-// Toda la representación de "Mi unidad" vive aquí. Si el backend la crea
-// como carpeta real (con id propio, como primer elemento de ancestors),
-// basta con ajustar ROOT_FOLDER, buildNavigationPath y fromRootFolders.
+// "Mi unidad" es una carpeta real (isRoot) que llega con GET /folders/root
+// y como primer elemento de ancestors en las carpetas propias. Aquí se
+// decide cómo se muestra (siempre ROOT_FOLDER_NAME) y que navegar a ella
+// use { kind: "root" } (la ruta oficial /drive, sin id), no su id.
 
 export const ROOT_FOLDER_NAME = "Mi unidad"
 export const SHARED_WITH_ME_NAME = "Compartido conmigo"
-
-/** Carpeta raíz: no existe en la API; el usuario es owner. */
-export const ROOT_FOLDER: CurrentFolder = {
-  id: null,
-  name: ROOT_FOLDER_NAME,
-  parentId: null,
-  permission: "owner",
-}
 
 export const ROOT_PATH_ITEM: NavPathItem = {
   target: { kind: "root" },
@@ -44,19 +35,25 @@ export const SHARED_PATH_ITEM: NavPathItem = {
 
 /**
  * Ruta de navegación de una carpeta, sin incluir la actual:
- * - owner → [Mi unidad, ...ancestors]
+ * - Mi unidad (folder.isRoot) → []
+ * - owner → los ancestors tal cual; el primero es Mi unidad y navega a
+ *   { kind: "root" }
  * - edit o read → [Compartido conmigo, ...ancestors]
  */
 export function buildNavigationPath(api: ApiFolderContents): NavPathItem[] {
-  const start = api.permission === "owner" ? ROOT_PATH_ITEM : SHARED_PATH_ITEM
+  if (api.folder.isRoot) return []
 
-  return [
-    start,
-    ...api.ancestors.map((a): NavPathItem => ({
-      target: { kind: "folder", id: a.id },
-      name: a.name,
-    })),
-  ]
+  const toFolderItem = (a: { id: string; name: string }): NavPathItem => ({
+    target: { kind: "folder", id: a.id },
+    name: a.name,
+  })
+
+  if (api.permission === "owner") {
+    const [root, ...rest] = api.ancestors
+    return root ? [ROOT_PATH_ITEM, ...rest.map(toFolderItem)] : []
+  }
+
+  return [SHARED_PATH_ITEM, ...api.ancestors.map(toFolderItem)]
 }
 
 // ─── Carpetas y archivos ────────────────────────────────────────────────
@@ -97,7 +94,8 @@ export function fromFileView(
 }
 
 /**
- * GET /folders/:id/contents → modelo UI. Une carpetas y archivos en items
+ * GET /folders/:id/contents y GET /folders/root → modelo UI. "Mi unidad" se
+ * adapta igual que cualquier carpeta. Une carpetas y archivos en items
  * (carpetas primero) y aplica el permiso de la carpeta a cada elemento.
  */
 export function fromFolderContents(api: ApiFolderContents): FolderContents {
@@ -106,24 +104,16 @@ export function fromFolderContents(api: ApiFolderContents): FolderContents {
   return {
     folder: {
       id: folder.id,
-      name: folder.name,
+      name: folder.isRoot ? ROOT_FOLDER_NAME : folder.name,
       parentId: folder.parentId,
       permission,
+      isRoot: folder.isRoot,
     },
     path: buildNavigationPath(api),
     items: [
       ...api.folders.map((f) => fromFolderView(f, permission)),
       ...api.files.map((f) => fromFileView(f, permission)),
     ],
-  }
-}
-
-/** GET /folders → modelo UI de "Mi unidad" (sin archivos, permiso owner). */
-export function fromRootFolders(api: ApiRootFolders): FolderContents {
-  return {
-    folder: ROOT_FOLDER,
-    path: [],
-    items: api.map((f) => fromFolderView(f, "owner")),
   }
 }
 
