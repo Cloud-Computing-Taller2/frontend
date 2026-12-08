@@ -34,6 +34,9 @@ export default defineConfig(({ mode }) => ({
             cert: fs.readFileSync("ssl/cert.pem"),
           }
         : undefined,
+    proxy: {
+      "/api": { target: "http://localhost", changeOrigin: true },
+    },
   },
   resolve: {
     alias: {
