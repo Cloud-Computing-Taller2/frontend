@@ -5,6 +5,8 @@
  */
 import type { QueryClient } from "@tanstack/react-query"
 
+import { ApiRequestError } from "@/lib/api"
+
 import { fromFolderContents } from "./adapters"
 import {
   deleteFile,
@@ -44,12 +46,31 @@ export async function fetchFolderContents(
   }
 }
 
+/** Máximo de reintentos al cargar el contenido de una carpeta. */
+export const MAX_CONTENTS_RETRIES = 2
+
+/**
+ * Solo vale la pena reintentar si el error puede ser pasajero: sin
+ * respuesta (red) o un 5xx. Un 4xx (no existe, sin acceso, id inválido)
+ * daría lo mismo, y cualquier otro error no viene de la API.
+ * failureCount es 0 en la primera falla.
+ */
+export function shouldRetryContents(
+  failureCount: number,
+  error: unknown,
+): boolean {
+  if (failureCount >= MAX_CONTENTS_RETRIES) return false
+  if (!(error instanceof ApiRequestError)) return false
+  return error.status === null || error.status >= 500
+}
+
 /** Opciones para useQuery; en "shared" la consulta queda desactivada. */
 export function folderContentsQueryOptions(target: NavTarget) {
   return {
     queryKey: explorerKeys.contents(target),
     queryFn: () => fetchFolderContents(target),
     enabled: target.kind !== "shared",
+    retry: shouldRetryContents,
   }
 }
 

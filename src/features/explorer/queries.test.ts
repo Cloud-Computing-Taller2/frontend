@@ -16,8 +16,10 @@ import {
   explorerKeys,
   fetchFolderContents,
   folderContentsQueryOptions,
+  MAX_CONTENTS_RETRIES,
   refreshExplorer,
   renameItem,
+  shouldRetryContents,
 } from "./queries"
 import type {
   ApiFolderContents,
@@ -182,6 +184,77 @@ describe("folderContentsQueryOptions", () => {
       folderContentsQueryOptions({ kind: "folder", id: "7" }).enabled,
     ).toBe(true)
     expect(folderContentsQueryOptions({ kind: "shared" }).enabled).toBe(false)
+  })
+})
+
+describe("shouldRetryContents", () => {
+  const apiError = (status: number | null) =>
+    new ApiRequestError("Error.", "X", status)
+
+  it.each([null, 500, 502, 503])("reintenta con status %s", (status) => {
+    expect(shouldRetryContents(0, apiError(status))).toBe(true)
+    expect(shouldRetryContents(1, apiError(status))).toBe(true)
+  })
+
+  it("no reintenta más de MAX_CONTENTS_RETRIES veces", () => {
+    expect(MAX_CONTENTS_RETRIES).toBe(2)
+    expect(shouldRetryContents(2, apiError(null))).toBe(false)
+    expect(shouldRetryContents(2, apiError(503))).toBe(false)
+  })
+
+  it.each([400, 401, 403, 404, 409])("nunca reintenta un %s", (status) => {
+    expect(shouldRetryContents(0, apiError(status))).toBe(false)
+  })
+
+  it("no reintenta errores que no vienen de la API", () => {
+    expect(shouldRetryContents(0, new TypeError("boom"))).toBe(false)
+  })
+})
+
+describe("reintentos de la consulta de contenido", () => {
+  const target = { kind: "folder", id: "7" } as const
+  // Sin espera entre reintentos para que la prueba sea rápida.
+  const fetchContents = () =>
+    queryClient.fetchQuery({
+      ...folderContentsQueryOptions(target),
+      retryDelay: 0,
+    })
+
+  it("ante un 404 pide la carpeta una sola vez", async () => {
+    const error = new ApiRequestError("No existe.", "FOLDER_NOT_FOUND", 404)
+    vi.mocked(getFolderContents).mockRejectedValue(error)
+
+    await expect(fetchContents()).rejects.toBe(error)
+    expect(getFolderContents).toHaveBeenCalledTimes(1)
+  })
+
+  it("ante un 403 pide la carpeta una sola vez", async () => {
+    const error = new ApiRequestError("Sin acceso.", "FORBIDDEN", 403)
+    vi.mocked(getFolderContents).mockRejectedValue(error)
+
+    await expect(fetchContents()).rejects.toBe(error)
+    expect(getFolderContents).toHaveBeenCalledTimes(1)
+  })
+
+  it("sin conexión reintenta 2 veces (3 pedidos) y se rinde", async () => {
+    const error = new ApiRequestError("Sin red.", "NETWORK_ERROR", null)
+    vi.mocked(getFolderContents).mockRejectedValue(error)
+
+    await expect(fetchContents()).rejects.toBe(error)
+    expect(getFolderContents).toHaveBeenCalledTimes(3)
+  })
+
+  it("un 5xx pasajero se recupera con un reintento", async () => {
+    vi.mocked(getFolderContents)
+      .mockRejectedValueOnce(
+        new ApiRequestError("Caído.", "UNKNOWN_ERROR", 503),
+      )
+      .mockResolvedValue(apiContents("7", "Fotos", false))
+
+    const data = await fetchContents()
+
+    expect(data.folder.id).toBe("7")
+    expect(getFolderContents).toHaveBeenCalledTimes(2)
   })
 })
 
