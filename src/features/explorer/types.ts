@@ -80,6 +80,36 @@ export interface ApiFolderContents {
   files: ApiFileView[]
 }
 
+/**
+ * FolderView del backend: lo que devuelven POST /folders y
+ * PATCH /folders/:id. A diferencia de ApiFolderView, no trae owner ni
+ * shared.
+ */
+export interface ApiFolderRecord {
+  id: string
+  name: string
+  parentId: string | null
+  ownerId: string
+  isRoot: boolean
+  /** Fecha ISO 8601. */
+  createdAt: string
+}
+
+/**
+ * FileView del backend: lo que devuelve PATCH /files/:id. A diferencia
+ * de ApiFileView, no trae owner ni shared.
+ */
+export interface ApiFileRecord {
+  id: string
+  name: string
+  folderId: string
+  contentType: string | null
+  sizeBytes: number
+  status: FileStatus
+  /** Fecha ISO 8601. */
+  createdAt: string
+}
+
 /** GET /files/:id/download */
 export interface ApiDownload {
   url: string
