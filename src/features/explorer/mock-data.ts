@@ -16,7 +16,11 @@
  */
 import { ApiRequestError } from "@/lib/api"
 
-import { normalizeName, validateName } from "./utils/validate-name"
+import {
+  normalizeName,
+  validateFileRename,
+  validateName,
+} from "./utils/validate-name"
 
 import type {
   ApiFileView,
@@ -484,14 +488,19 @@ export interface MockStore {
     name: string,
     asUser?: MockUser,
   ) => ApiFolderView
+  /** PATCH /folders/:id: cambia el nombre de una carpeta. */
+  renameFolder: (id: string, name: string, asUser?: MockUser) => ApiFolderView
+  /** PATCH /files/:id: cambia el nombre de un archivo (sin cambiar su tipo). */
+  renameFile: (id: string, name: string, asUser?: MockUser) => ApiFileView
 }
 
 /**
  * Copia editable de los datos de ejemplo. Cada store es independiente, así
  * que las pruebas y /dev-explorer no se afectan entre sí. Valida en el
  * mismo orden que el backend: primero el cuerpo (INVALID_ID, INVALID_NAME),
- * luego el acceso (404), el permiso (FORBIDDEN 403) y los conflictos
- * (DUPLICATE_NAME 409).
+ * luego el acceso (404), Mi unidad (ROOT_FOLDER_LOCKED 403), el permiso
+ * (FORBIDDEN 403), la extensión (EXTENSION_CHANGE_NOT_ALLOWED 400) y los
+ * conflictos (DUPLICATE_NAME 409).
  */
 export function createMockStore(): MockStore {
   const db: MockDb = {
@@ -515,6 +524,37 @@ export function createMockStore(): MockStore {
     if (message) throw new ApiRequestError(message, "INVALID_NAME", 400)
   }
 
+  /**
+   * DUPLICATE_NAME si en la carpeta ya hay otro elemento del mismo tipo
+   * con ese nombre (tras trim y NFC). Una carpeta y un archivo con el mismo
+   * nombre no chocan. exceptId excluye al propio elemento al renombrar.
+   */
+  const assertUniqueName = (
+    type: "folder" | "file",
+    parentId: string,
+    name: string,
+    exceptId?: string,
+  ) => {
+    const normalized = normalizeName(name)
+    const siblings =
+      type === "folder"
+        ? db.folders.filter((f) => f.parentId === parentId)
+        : db.files.filter((f) => f.folderId === parentId)
+    if (
+      siblings.some(
+        (s) => s.id !== exceptId && normalizeName(s.name) === normalized,
+      )
+    ) {
+      throw new ApiRequestError(
+        type === "folder"
+          ? "Ya existe una carpeta con ese nombre en esta ubicación."
+          : "Ya existe un archivo con ese nombre en esta ubicación.",
+        "DUPLICATE_NAME",
+        409,
+      )
+    }
+  }
+
   const getFolderContents = (id: string, asUser: MockUser = "alice") =>
     folderContents(db, id, asUser)
 
@@ -531,23 +571,11 @@ export function createMockStore(): MockStore {
       )
       assertCanEdit(permission)
 
-      // Solo choca con otra carpeta del mismo padre; un archivo con el
-      // mismo nombre no cuenta.
-      const normalized = normalizeName(name)
-      const duplicate = db.folders.some(
-        (f) => f.parentId === parent.id && normalizeName(f.name) === normalized,
-      )
-      if (duplicate) {
-        throw new ApiRequestError(
-          "Ya existe una carpeta con ese nombre en esta ubicación.",
-          "DUPLICATE_NAME",
-          409,
-        )
-      }
+      assertUniqueName("folder", parent.id, name)
 
       const folder: MockFolder = {
         id: String(nextId++),
-        name: normalized,
+        name: normalizeName(name),
         parentId: parent.id,
         // La carpeta nueva es del dueño de la carpeta padre, así quien la
         // creó con permiso edit la sigue viendo por el mismo share.
@@ -556,6 +584,64 @@ export function createMockStore(): MockStore {
       }
       db.folders.push(folder)
       return toFolderView(folder)
+    },
+
+    renameFolder(id, name, asUser = "alice") {
+      assertValidName(name)
+      const { folder, permission, top } = findAccessibleFolder(db, id, asUser)
+      if (folder.isRoot) {
+        throw new ApiRequestError(
+          "La carpeta raíz no se puede modificar.",
+          "ROOT_FOLDER_LOCKED",
+          403,
+        )
+      }
+      assertCanEdit(permission)
+      if (folder.parentId !== null) {
+        assertUniqueName("folder", folder.parentId, name, folder.id)
+      }
+
+      folder.name = normalizeName(name)
+      return toFolderView(folder, folder === top)
+    },
+
+    renameFile(id, name, asUser = "alice") {
+      assertValidName(name)
+      if (!/^\d+$/.test(id)) {
+        throw new ApiRequestError(
+          "El identificador no es válido.",
+          "INVALID_ID",
+          400,
+        )
+      }
+      const file = db.files.find((f) => f.id === id)
+      if (!file) {
+        throw new ApiRequestError(
+          "El archivo no existe o fue eliminado.",
+          "FILE_NOT_FOUND",
+          404,
+        )
+      }
+      // El acceso a un archivo es el de su carpeta.
+      const { permission } = findAccessibleFolder(db, file.folderId, asUser)
+      assertCanEdit(permission)
+
+      const extensionError = validateFileRename(
+        file.name,
+        file.contentType,
+        name,
+      )
+      if (extensionError) {
+        throw new ApiRequestError(
+          extensionError,
+          "EXTENSION_CHANGE_NOT_ALLOWED",
+          400,
+        )
+      }
+      assertUniqueName("file", file.folderId, name, file.id)
+
+      file.name = normalizeName(name)
+      return toFileView(file)
     },
   }
 }

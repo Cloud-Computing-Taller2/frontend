@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vite-plus/test"
+import { afterEach, describe, expect, it, vi } from "vite-plus/test"
 
 import { ApiRequestError } from "@/lib/api"
 
@@ -16,6 +16,13 @@ const apiError = new ApiRequestError(
 )
 
 describe("getErrorMessage", () => {
+  afterEach(() => {
+    vi.restoreAllMocks()
+  })
+
+  const spyConsole = () =>
+    vi.spyOn(console, "error").mockImplementation(() => undefined)
+
   it("usa el message de un ApiRequestError", () => {
     expect(getErrorMessage(apiError)).toBe(
       "Ya existe una carpeta con ese nombre",
@@ -31,9 +38,21 @@ describe("getErrorMessage", () => {
   it.each([new Error("TypeError interno"), "texto", null, undefined, {}])(
     "usa el mensaje genérico para %j",
     (error) => {
+      const consoleError = spyConsole()
       expect(getErrorMessage(error)).toBe(GENERIC_ERROR_MESSAGE)
+      expect(consoleError).toHaveBeenCalledWith(
+        "[explorer] Error inesperado:",
+        error,
+      )
     },
   )
+
+  it("no escribe en la consola los errores de la API", () => {
+    const consoleError = spyConsole()
+    getErrorMessage(apiError)
+    getErrorMessage({ code: "FORBIDDEN", message: "No tienes permiso" })
+    expect(consoleError).not.toHaveBeenCalled()
+  })
 })
 
 describe("getErrorCode / hasErrorCode", () => {

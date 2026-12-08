@@ -9,12 +9,14 @@ export const GENERIC_ERROR_MESSAGE =
 
 /**
  * Mensaje para mostrar al usuario. El de la API ya viene en español; si el
- * error no viene de la API, se usa uno genérico (nunca un mensaje técnico).
+ * error no viene de la API, se usa uno genérico (nunca un mensaje técnico)
+ * y el error original va a la consola para poder diagnosticarlo.
  */
 export function getErrorMessage(error: unknown): string {
   if (error instanceof ApiRequestError || isApiErrorBody(error)) {
     return error.message
   }
+  console.error("[explorer] Error inesperado:", error)
   return GENERIC_ERROR_MESSAGE
 }
 

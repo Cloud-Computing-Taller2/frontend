@@ -1,3 +1,5 @@
+import { extensionOf, mimeTypeFor } from "./mime-types"
+
 /** Largo máximo de un nombre, igual que en el backend. */
 export const MAX_NAME_LENGTH = 255
 
@@ -33,4 +35,36 @@ export function validateName(name: string): string | null {
     return "El nombre contiene caracteres no permitidos."
   }
   return null
+}
+
+/**
+ * Al renombrar un archivo no puede cambiar su tipo: el MIME de la nueva
+ * extensión debe ser igual al tipo actual, que es el contentType o, si no
+ * viene (null o ""), el de la extensión actual. La extensión se compara en
+ * minúsculas: .JPG → .jpg y .jpg → .jpeg se aceptan; .jpg → .png, quitar la
+ * extensión o usar una no permitida, no. Devuelve el mensaje o null.
+ */
+export function validateFileRename(
+  currentName: string,
+  currentType: string | null,
+  newName: string,
+): string | null {
+  const name = newName.trim()
+  const expected = currentType || mimeTypeFor(currentName)
+  const next = mimeTypeFor(name)
+  if (next !== null && next === expected) return null
+
+  const currentExtension = extensionOf(currentName)
+  const hint = currentExtension
+    ? ` Usa una extensión del mismo tipo, como «.${currentExtension}».`
+    : ""
+  const newExtension = extensionOf(name)
+
+  if (newExtension === null) {
+    return `El nombre debe terminar con la extensión del archivo.${hint}`
+  }
+  if (next === null) {
+    return `La extensión «.${newExtension}» no está permitida.${hint}`
+  }
+  return `No se puede cambiar el tipo del archivo.${hint}`
 }

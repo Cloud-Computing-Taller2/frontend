@@ -15,7 +15,9 @@ import { NameDialog } from "./components/name-dialog"
 import { useReturnFocus } from "./hooks/use-return-focus"
 import { getErrorMessage } from "./utils/api-errors"
 import { getItemActions } from "./utils/item-actions"
+import { extensionOf } from "./utils/mime-types"
 import { can } from "./utils/permissions"
+import { validateFileRename } from "./utils/validate-name"
 import { DEFAULT_SORT, sortItems } from "./utils/sort-items"
 import { getVisibleItems } from "./utils/visible-items"
 
@@ -64,6 +66,12 @@ export interface ExplorerPageProps {
    * en un toast. Sin este callback no aparece "Compartir".
    */
   onShare?: (item: ExplorerItem) => Promise<void>
+  /**
+   * Cambia el nombre (ya validado y sin espacios en los extremos). Si se
+   * rechaza, el diálogo muestra el message del ApiRequestError y queda
+   * abierto. Sin este callback no aparece "Renombrar".
+   */
+  onRename?: (item: ExplorerItem, name: string) => Promise<void>
   defaultView?: ExplorerView
   defaultSort?: SortState
   className?: string
@@ -85,6 +93,7 @@ export function ExplorerPage({
   onCreateFolder,
   onDownload,
   onShare,
+  onRename,
   defaultView = "list",
   defaultSort = DEFAULT_SORT,
   className,
@@ -93,6 +102,11 @@ export function ExplorerPage({
   const [sort, setSort] = useState<SortState>(defaultSort)
   const [creatingFolder, setCreatingFolder] = useState(false)
   const createFocus = useReturnFocus()
+  // El elemento se guarda aparte de "abierto" para que el diálogo conserve
+  // sus textos mientras se anima al cerrarse.
+  const [renameTarget, setRenameTarget] = useState<ExplorerItem | null>(null)
+  const [renameOpen, setRenameOpen] = useState(false)
+  const renameFocus = useReturnFocus()
 
   const canCreateFolder =
     status === "success" &&
@@ -113,8 +127,9 @@ export function ExplorerPage({
     const enabled = new Set<ItemAction>(["open"])
     if (onDownload) enabled.add("download")
     if (onShare) enabled.add("share")
+    if (onRename) enabled.add("rename")
     return enabled
-  }, [onDownload, onShare])
+  }, [onDownload, onShare, onRename])
 
   const getActions = useCallback(
     (item: ExplorerItem) => getItemActions(item, enabledActions),
@@ -137,7 +152,7 @@ export function ExplorerPage({
     }
   }
 
-  const handleAction: ItemActionHandler = (item, action) => {
+  const handleAction: ItemActionHandler = (item, action, returnFocusTo) => {
     switch (action) {
       case "open":
         openItem(item)
@@ -152,8 +167,12 @@ export function ExplorerPage({
           void runWithToast("No se pudo compartir", () => onShare(item))
         }
         break
-      // Renombrar y Eliminar llegan en los bloques siguientes.
       case "rename":
+        renameFocus.capture(returnFocusTo)
+        setRenameTarget(item)
+        setRenameOpen(true)
+        break
+      // Eliminar llega en el bloque siguiente.
       case "delete":
         break
     }
@@ -249,6 +268,43 @@ export function ExplorerPage({
             toast({ title: "Carpeta creada" })
           }}
           onCloseAutoFocus={createFocus.onCloseAutoFocus}
+        />
+      )}
+
+      {onRename && renameTarget && (
+        <NameDialog
+          open={renameOpen}
+          onOpenChange={setRenameOpen}
+          title={
+            renameTarget.type === "folder"
+              ? "Renombrar carpeta"
+              : "Renombrar archivo"
+          }
+          description={`Nombre actual: «${renameTarget.name}».`}
+          submitLabel="Guardar"
+          pendingLabel="Guardando…"
+          initialValue={renameTarget.name}
+          // En archivos se selecciona el nombre sin la extensión.
+          selectionEnd={
+            renameTarget.type === "file" && extensionOf(renameTarget.name)
+              ? renameTarget.name.lastIndexOf(".")
+              : undefined
+          }
+          validate={
+            renameTarget.type === "file"
+              ? (name) =>
+                  validateFileRename(
+                    renameTarget.name,
+                    renameTarget.contentType,
+                    name,
+                  )
+              : undefined
+          }
+          onSubmit={async (name) => {
+            await onRename(renameTarget, name)
+            toast({ title: "Nombre actualizado" })
+          }}
+          onCloseAutoFocus={renameFocus.onCloseAutoFocus}
         />
       )}
     </div>

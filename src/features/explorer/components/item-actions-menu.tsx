@@ -1,3 +1,4 @@
+import { useRef } from "react"
 import {
   Download,
   EllipsisVertical,
@@ -41,13 +42,48 @@ export type ItemActionHandler = (
 
 const ACTION_META: Record<
   ItemAction,
-  { label: string; icon: LucideIcon; destructive?: boolean }
+  {
+    label: string
+    icon: LucideIcon
+    destructive?: boolean
+    /** Abre un diálogo, que se encarga de devolver el foco al cerrarse. */
+    opensDialog?: boolean
+  }
 > = {
   open: { label: "Abrir", icon: FolderOpen },
   download: { label: "Descargar", icon: Download },
-  rename: { label: "Renombrar", icon: Pencil },
+  rename: { label: "Renombrar", icon: Pencil, opensDialog: true },
   share: { label: "Compartir", icon: UserPlus },
-  delete: { label: "Eliminar", icon: Trash2, destructive: true },
+  delete: {
+    label: "Eliminar",
+    icon: Trash2,
+    destructive: true,
+    opensDialog: true,
+  },
+}
+
+/**
+ * Al cerrarse, un menú devuelve el foco a su "⋮" y se lo quitaría al
+ * diálogo recién abierto. Si la acción elegida abre un diálogo, se evita.
+ */
+function useMenuSelect(
+  item: ExplorerItem,
+  onAction: ItemActionHandler,
+  triggerRef: RefObject<HTMLButtonElement | null>,
+) {
+  const skipFocus = useRef(false)
+
+  const onSelect = (action: ItemAction) => {
+    skipFocus.current = ACTION_META[action].opensDialog ?? false
+    onAction(item, action, triggerRef.current)
+  }
+
+  const onCloseAutoFocus = (event: Event) => {
+    if (skipFocus.current) event.preventDefault()
+    skipFocus.current = false
+  }
+
+  return { onSelect, onCloseAutoFocus }
 }
 
 /**
@@ -96,6 +132,7 @@ export function ItemActionsMenu({
   triggerRef,
   className,
 }: ItemActionsMenuProps) {
+  const menu = useMenuSelect(item, onAction, triggerRef)
   if (actions.length === 0) return null
 
   return (
@@ -111,10 +148,14 @@ export function ItemActionsMenu({
           <EllipsisVertical aria-hidden className="size-4" />
         </Button>
       </DropdownMenuTrigger>
-      <DropdownMenuContent align="end" className="w-44">
+      <DropdownMenuContent
+        align="end"
+        className="w-44"
+        onCloseAutoFocus={menu.onCloseAutoFocus}
+      >
         {renderActionItems(
           actions,
-          (action) => onAction(item, action, triggerRef.current),
+          menu.onSelect,
           DropdownMenuItem,
           DropdownMenuSeparator,
         )}
@@ -141,15 +182,19 @@ export function ItemContextMenu({
   triggerRef,
   children,
 }: ItemContextMenuProps) {
+  const menu = useMenuSelect(item, onAction, triggerRef)
   if (actions.length === 0) return children
 
   return (
     <ContextMenu>
       <ContextMenuTrigger asChild>{children}</ContextMenuTrigger>
-      <ContextMenuContent className="w-44">
+      <ContextMenuContent
+        className="w-44"
+        onCloseAutoFocus={menu.onCloseAutoFocus}
+      >
         {renderActionItems(
           actions,
-          (action) => onAction(item, action, triggerRef.current),
+          menu.onSelect,
           ContextMenuItem,
           ContextMenuSeparator,
         )}

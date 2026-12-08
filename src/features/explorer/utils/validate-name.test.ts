@@ -1,6 +1,11 @@
 import { describe, expect, it } from "vite-plus/test"
 
-import { MAX_NAME_LENGTH, normalizeName, validateName } from "./validate-name"
+import {
+  MAX_NAME_LENGTH,
+  normalizeName,
+  validateFileRename,
+  validateName,
+} from "./validate-name"
 
 describe("validateName", () => {
   it.each(["Fotos", "informe final.pdf", "  con espacios  ", "año 2026", "a"])(
@@ -59,5 +64,54 @@ describe("normalizeName", () => {
 
   it("no cambia mayúsculas ni minúsculas", () => {
     expect(normalizeName("Fotos")).not.toBe(normalizeName("fotos"))
+  })
+})
+
+describe("validateFileRename", () => {
+  const JPEG = "image/jpeg"
+
+  it.each([
+    ["foto.JPG", JPEG, "foto.jpg"],
+    ["foto.jpg", JPEG, "foto.jpeg"],
+    ["foto.jpg", JPEG, "otra.JPEG"],
+    ["foto.jpg", JPEG, "  nuevo nombre.jpg  "],
+    ["informe.pdf", "application/pdf", "informe final.pdf"],
+  ])("%s → %s: se acepta", (current, type, next) => {
+    expect(validateFileRename(current, type, next)).toBeNull()
+  })
+
+  it("sin contentType (null o vacío) usa el tipo de la extensión actual", () => {
+    expect(validateFileRename("esquema.png", null, "plano.png")).toBeNull()
+    expect(validateFileRename("esquema.png", "", "plano.PNG")).toBeNull()
+    expect(validateFileRename("esquema.png", null, "plano.jpg")).not.toBeNull()
+  })
+
+  it("rechaza cambiar de tipo", () => {
+    expect(validateFileRename("foto.jpg", JPEG, "foto.png")).toBe(
+      "No se puede cambiar el tipo del archivo. Usa una extensión del mismo tipo, como «.jpg».",
+    )
+  })
+
+  it.each(["foto", "foto.", ".jpg"])(
+    "rechaza quitar la extensión: %j",
+    (next) => {
+      expect(validateFileRename("foto.jpg", JPEG, next)).toBe(
+        "El nombre debe terminar con la extensión del archivo. Usa una extensión del mismo tipo, como «.jpg».",
+      )
+    },
+  )
+
+  it("rechaza una extensión no permitida", () => {
+    expect(validateFileRename("foto.jpg", JPEG, "foto.svg")).toBe(
+      "La extensión «.svg» no está permitida. Usa una extensión del mismo tipo, como «.jpg».",
+    )
+  })
+
+  it("el contentType manda sobre la extensión actual", () => {
+    // Un .jpg que en realidad se guardó como PNG solo puede usar .png.
+    expect(validateFileRename("foto.jpg", "image/png", "foto.png")).toBeNull()
+    expect(
+      validateFileRename("foto.jpg", "image/png", "foto.jpg"),
+    ).not.toBeNull()
   })
 })

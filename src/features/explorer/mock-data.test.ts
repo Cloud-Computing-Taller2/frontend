@@ -8,6 +8,7 @@ import {
   getMockFolderContents,
   getMockRoot,
 } from "./mock-data"
+import { mimeTypeFor } from "./utils/mime-types"
 
 import type { MockUser } from "./mock-data"
 import type { ApiFolderContents } from "./types"
@@ -146,12 +147,12 @@ describe("getMockFolderContents", () => {
     ).toMatchObject({ code: "RESOURCE_NOT_FOUND" })
   })
 
-  it("los archivos de ejemplo usan extensiones permitidas por el backend", () => {
-    const allowed =
-      /\.(png|jpe?g|webp|gif|raw|mp3|wav|ogg|m4a|flac|aac|mp4|mov|mkv|avi|pdf|docx?|pptx?|xlsx?|odt|txt|csv|md)$/i
+  it("los archivos usan extensiones permitidas y coherentes con su tipo", () => {
     for (const contents of allMockContents()) {
       for (const file of contents.files) {
-        expect(file.name, file.name).toMatch(allowed)
+        const type = mimeTypeFor(file.name)
+        expect(type, file.name).not.toBeNull()
+        expect(file.contentType ?? type, file.name).toBe(type)
       }
     }
   })
@@ -354,5 +355,143 @@ describe("store.createFolder", () => {
     expect(apiErrorOf(() => store.createFolder("abc", "A")).code).toBe(
       "INVALID_ID",
     )
+  })
+})
+
+describe("store.renameFolder", () => {
+  it("cambia el nombre, sin espacios en los extremos", () => {
+    const store = createMockStore()
+    expect(store.renameFolder("2", "  Imágenes ").name).toBe("Imágenes")
+    expect(store.getFolderContents("2").folder.name).toBe("Imágenes")
+    expect(getMockFolderContents("2").folder.name).toBe("Fotos")
+  })
+
+  it("se puede dejar el mismo nombre o cambiar solo mayúsculas", () => {
+    const store = createMockStore()
+    expect(() => store.renameFolder("2", "Fotos")).not.toThrow()
+    expect(store.renameFolder("2", "FOTOS").name).toBe("FOTOS")
+  })
+
+  it("ROOT_FOLDER_LOCKED (403) en Mi unidad", () => {
+    const error = apiErrorOf(() =>
+      createMockStore().renameFolder(ALICE_ROOT, "Mi disco"),
+    )
+    expect(error.code).toBe("ROOT_FOLDER_LOCKED")
+    expect(error.status).toBe(403)
+  })
+
+  it("DUPLICATE_NAME (409) con otra carpeta del mismo padre", () => {
+    const error = apiErrorOf(() =>
+      createMockStore().renameFolder("2", "Documentos"),
+    )
+    expect(error.code).toBe("DUPLICATE_NAME")
+    expect(error.status).toBe(409)
+  })
+
+  it("un archivo con el mismo nombre no cuenta como duplicado", () => {
+    expect(() => createMockStore().renameFolder("2", "notas.txt")).not.toThrow()
+  })
+
+  it("FORBIDDEN (403) con permiso read", () => {
+    const store = createMockStore()
+    expect(apiErrorOf(() => store.renameFolder("9", "Otro"))).toMatchObject({
+      code: "FORBIDDEN",
+      status: 403,
+    })
+    // La carpeta compartida misma también es de solo lectura.
+    expect(
+      apiErrorOf(() => store.renameFolder(SHARED_WITH_ALICE, "Otro")).code,
+    ).toBe("FORBIDDEN")
+  })
+
+  it("INVALID_NAME (400) y RESOURCE_NOT_FOUND (404)", () => {
+    const store = createMockStore()
+    expect(apiErrorOf(() => store.renameFolder("2", "a/b")).code).toBe(
+      "INVALID_NAME",
+    )
+    expect(apiErrorOf(() => store.renameFolder("2", "X", "bob")).code).toBe(
+      "RESOURCE_NOT_FOUND",
+    )
+  })
+})
+
+describe("store.renameFile", () => {
+  /** "vacaciones.jpg" (image/jpeg) en Mi unidad de alice. */
+  const JPG = "11"
+  /** "esquema.png" con contentType null. */
+  const NO_TYPE = "22"
+
+  const fileName = (store: ReturnType<typeof createMockStore>, id: string) =>
+    store.getRoot().files.find((f) => f.id === id)?.name
+
+  it("cambia el nombre manteniendo el tipo", () => {
+    const store = createMockStore()
+    expect(store.renameFile(JPG, " playa.jpg ").name).toBe("playa.jpg")
+    expect(fileName(store, JPG)).toBe("playa.jpg")
+  })
+
+  it.each(["playa.JPG", "playa.jpeg", "playa.JPEG"])(
+    "acepta %s (mismo MIME)",
+    (name) => {
+      expect(createMockStore().renameFile(JPG, name).name).toBe(name)
+    },
+  )
+
+  it.each(["playa.png", "playa", "playa.svg", "playa."])(
+    "EXTENSION_CHANGE_NOT_ALLOWED para %s",
+    (name) => {
+      const error = apiErrorOf(() => createMockStore().renameFile(JPG, name))
+      expect(error.code).toBe("EXTENSION_CHANGE_NOT_ALLOWED")
+      expect(error.status).toBe(400)
+    },
+  )
+
+  it("sin contentType usa el tipo de la extensión actual", () => {
+    const store = createMockStore()
+    expect(store.renameFile(NO_TYPE, "plano.PNG").name).toBe("plano.PNG")
+    expect(apiErrorOf(() => store.renameFile(NO_TYPE, "plano.jpg")).code).toBe(
+      "EXTENSION_CHANGE_NOT_ALLOWED",
+    )
+  })
+
+  it("DUPLICATE_NAME (409) con otro archivo de la misma carpeta", () => {
+    const error = apiErrorOf(() =>
+      createMockStore().renameFile(NO_TYPE, "subida-fallida.png"),
+    )
+    expect(error.code).toBe("DUPLICATE_NAME")
+    expect(error.status).toBe(409)
+  })
+
+  it("una carpeta con el mismo nombre o un archivo de otra carpeta no chocan", () => {
+    const store = createMockStore()
+    store.createFolder(ALICE_ROOT, "x.pdf")
+    expect(() => store.renameFile("10", "x.pdf")).not.toThrow()
+    // "currículum.pdf" está en Documentos, no en Mi unidad.
+    expect(() => store.renameFile("10", "currículum.pdf")).not.toThrow()
+  })
+
+  it("FORBIDDEN (403) con permiso read", () => {
+    expect(
+      apiErrorOf(() => createMockStore().renameFile("40", "otro.pdf")),
+    ).toMatchObject({ code: "FORBIDDEN", status: 403 })
+  })
+
+  it("FILE_NOT_FOUND (404), INVALID_ID (400) e INVALID_NAME (400)", () => {
+    const store = createMockStore()
+    expect(apiErrorOf(() => store.renameFile("999", "a.pdf")).code).toBe(
+      "FILE_NOT_FOUND",
+    )
+    expect(apiErrorOf(() => store.renameFile("abc", "a.pdf")).code).toBe(
+      "INVALID_ID",
+    )
+    expect(apiErrorOf(() => store.renameFile(JPG, "..")).code).toBe(
+      "INVALID_NAME",
+    )
+  })
+
+  it("RESOURCE_NOT_FOUND (404) sin acceso a la carpeta del archivo", () => {
+    expect(
+      apiErrorOf(() => createMockStore().renameFile(JPG, "a.jpg", "bob")).code,
+    ).toBe("RESOURCE_NOT_FOUND")
   })
 })
