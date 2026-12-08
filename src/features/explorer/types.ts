@@ -131,14 +131,3 @@ export interface FolderContents {
   folder: CurrentFolder
   items: ExplorerItem[]
 }
-
-/**
- * @deprecated Forma del contrato provisorio, con migas incluidas.
- * Se elimina cuando mock-data y ExplorerPage usen FolderContents.
- */
-export interface FolderContentsResponse {
-  folder: CurrentFolder
-  /** Ancestros de la carpeta actual, desde "Mi unidad". No incluye la actual. */
-  breadcrumbs: Breadcrumb[]
-  items: ExplorerItem[]
-}

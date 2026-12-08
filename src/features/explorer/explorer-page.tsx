@@ -15,16 +15,21 @@ import { DEFAULT_SORT, sortItems } from "./utils/sort-items"
 import { getVisibleItems } from "./utils/visible-items"
 
 import type { ExplorerView } from "./components/explorer-toolbar"
-import type { FileItem, FolderContentsResponse, FolderId } from "./types"
+import type { Breadcrumb, FileItem, FolderContents, FolderId } from "./types"
 import type { SortState } from "./utils/sort-items"
 
 export type ExplorerStatus = "loading" | "error" | "success"
 
 export interface ExplorerPageProps {
-  /** Respuesta de GET /folders/{id}/contents. Puede faltar mientras carga. */
-  data?: FolderContentsResponse
+  /** Contenido ya adaptado (ver adapters.ts). Puede faltar mientras carga. */
+  data?: FolderContents
+  /** Ancestros de la carpeta actual; normalmente de useBreadcrumbTrail. */
+  breadcrumbs: Breadcrumb[]
   status: ExplorerStatus
-  /** Textos del estado de error; si se omiten se usan los genéricos. */
+  /**
+   * Textos del estado de error; si se omiten se usan los genéricos.
+   * Para un ApiError, pasa su message tal cual en errorMessage.
+   */
   errorTitle?: string
   errorMessage?: string
   /** Si se entrega, el estado de error muestra "Reintentar". */
@@ -44,6 +49,7 @@ export interface ExplorerPageProps {
  */
 export function ExplorerPage({
   data,
+  breadcrumbs,
   status,
   errorTitle,
   errorMessage,
@@ -105,7 +111,7 @@ export function ExplorerPage({
       <div className="flex flex-wrap items-center justify-between gap-3 border-b pb-3">
         {data ? (
           <ExplorerBreadcrumbs
-            breadcrumbs={data.breadcrumbs}
+            breadcrumbs={breadcrumbs}
             current={data.folder}
             onNavigate={onNavigate}
           />
