@@ -1,5 +1,8 @@
 import { createRootRoute, Outlet } from "@tanstack/react-router"
 
+import { Toaster } from "@/components/ui/toaster"
+import { TooltipProvider } from "@/components/ui/tooltip"
+
 import "unfonts.css"
 import "./globals.css"
 
@@ -11,7 +14,7 @@ export const Route = createRootRoute({
         <div className="flex items-center space-x-3">
           <h1 className="text-2xl">404</h1>
           <span className="h-10 w-px bg-accent" />
-          <span className="text-sm">This page could not be found</span>
+          <span className="text-sm">Esta página no existe</span>
         </div>
       </p>
     )
@@ -20,8 +23,11 @@ export const Route = createRootRoute({
 
 export default function RootLayout() {
   return (
-    <div className="min-h-dvh w-full">
-      <Outlet />
-    </div>
+    <TooltipProvider>
+      <div className="min-h-dvh w-full">
+        <Outlet />
+      </div>
+      <Toaster />
+    </TooltipProvider>
   )
 }
