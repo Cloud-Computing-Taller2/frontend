@@ -3,7 +3,6 @@
  * Es el único lugar que conoce las dos formas.
  */
 import type {
-  ApiError,
   ApiFileView,
   ApiFolderContents,
   ApiFolderView,
@@ -115,11 +114,4 @@ export function fromFolderContents(api: ApiFolderContents): FolderContents {
       ...api.files.map((f) => fromFileView(f, permission)),
     ],
   }
-}
-
-/** true si el valor tiene la forma { code, message } de un error de la API. */
-export function isApiError(value: unknown): value is ApiError {
-  if (typeof value !== "object" || value === null) return false
-  const { code, message } = value as Record<string, unknown>
-  return typeof code === "string" && typeof message === "string"
 }

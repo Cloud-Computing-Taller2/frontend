@@ -5,7 +5,6 @@ import {
   fromFileView,
   fromFolderContents,
   fromFolderView,
-  isApiError,
   ROOT_PATH_ITEM,
   SHARED_PATH_ITEM,
 } from "./adapters"
@@ -307,24 +306,5 @@ describe("fromFolderContents con Mi unidad", () => {
       files: [],
     })
     expect(renamed.folder.name).toBe("Mi unidad")
-  })
-})
-
-describe("isApiError", () => {
-  it("reconoce { code, message }", () => {
-    expect(
-      isApiError({ code: "FOLDER_NOT_FOUND", message: "La carpeta no existe" }),
-    ).toBe(true)
-  })
-
-  it.each([null, undefined, "error", 42, {}, { code: "X" }, { message: "x" }])(
-    "rechaza %j",
-    (value) => {
-      expect(isApiError(value)).toBe(false)
-    },
-  )
-
-  it("rechaza respuestas válidas de contenido", () => {
-    expect(isApiError(contents)).toBe(false)
   })
 })

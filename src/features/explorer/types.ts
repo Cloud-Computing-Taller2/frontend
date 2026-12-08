@@ -89,6 +89,11 @@ export interface ApiDownload {
   expiresAt: string
 }
 
+/**
+ * Códigos de error conocidos del backend. Los errores llegan como
+ * ApiRequestError (de "@/lib/api"), cuyo code es string: compáralo con
+ * estos valores.
+ */
 export type ApiErrorCode =
   /** 404: el usuario no tiene ningún acceso (no se revela que existe). */
   | "RESOURCE_NOT_FOUND"
@@ -104,12 +109,6 @@ export type ApiErrorCode =
   | "EXTENSION_CHANGE_NOT_ALLOWED"
   | "FILE_NOT_READY"
   | "INVALID_ID"
-
-/** Cuerpo de las respuestas de error. message ya viene en español. */
-export interface ApiError {
-  code: ApiErrorCode
-  message: string
-}
 
 // ─── 2. Modelo de la UI ─────────────────────────────────────────────────
 

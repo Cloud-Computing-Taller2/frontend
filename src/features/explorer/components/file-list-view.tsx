@@ -12,16 +12,20 @@ import { cn } from "@/lib/utils"
 import { nextSort, SORT_LABELS } from "../utils/sort-items"
 import { FileListRow } from "./file-list-row"
 
-import type { ExplorerItem, FileItem, NavTarget } from "../types"
+import type { ExplorerItem } from "../types"
+import type { ItemAction } from "../utils/item-actions"
 import type { SortBy, SortState } from "../utils/sort-items"
+import type { ItemActionHandler } from "./item-actions-menu"
 
 interface FileListViewProps {
   /** Elementos ya filtrados y ordenados. */
   items: ExplorerItem[]
   sort: SortState
   onSortChange: (sort: SortState) => void
-  onNavigate: (target: NavTarget) => void
-  onOpenFile: (item: FileItem) => void
+  /** Abre la carpeta o el archivo (clic en el nombre). */
+  onOpen: (item: ExplorerItem) => void
+  getActions: (item: ExplorerItem) => ItemAction[]
+  onAction: ItemActionHandler
   className?: string
 }
 
@@ -30,15 +34,11 @@ export function FileListView({
   items,
   sort,
   onSortChange,
-  onNavigate,
-  onOpenFile,
+  onOpen,
+  getActions,
+  onAction,
   className,
 }: FileListViewProps) {
-  const open = (item: ExplorerItem) =>
-    item.type === "folder"
-      ? onNavigate({ kind: "folder", id: item.id })
-      : onOpenFile(item)
-
   // Si ningún elemento trae ownerName, se oculta la columna Propietario.
   const showOwner = items.some((item) => item.ownerName !== undefined)
 
@@ -81,6 +81,9 @@ export function FileListView({
             )}
             {sortableHead("date", "hidden w-32 sm:table-cell")}
             {sortableHead("size", "w-28 text-right")}
+            <TableHead className="w-12">
+              <span className="sr-only">Acciones</span>
+            </TableHead>
           </TableRow>
         </TableHeader>
         <TableBody>
@@ -88,8 +91,10 @@ export function FileListView({
             <FileListRow
               key={`${item.type}-${item.id}`}
               item={item}
-              onOpen={open}
+              onOpen={onOpen}
               showOwner={showOwner}
+              actions={getActions(item)}
+              onAction={onAction}
             />
           ))}
         </TableBody>
