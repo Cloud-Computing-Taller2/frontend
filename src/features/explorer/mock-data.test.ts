@@ -495,3 +495,94 @@ describe("store.renameFile", () => {
     ).toBe("RESOURCE_NOT_FOUND")
   })
 })
+
+describe("store.deleteFolder", () => {
+  it("elimina la carpeta con todas sus subcarpetas y archivos", () => {
+    const store = createMockStore()
+    // Documentos (1) > Contratos (3) > 2026 (7), con archivos en 1 y 3.
+    store.deleteFolder("1")
+
+    expect(store.getRoot().folders.map((f) => f.id)).not.toContain("1")
+    for (const id of ["1", "3", "7"]) {
+      expect(apiErrorOf(() => store.getFolderContents(id)).code, id).toBe(
+        "FOLDER_NOT_FOUND",
+      )
+    }
+    // Los archivos de dentro tampoco existen (contrato-2026.pdf es el 1).
+    expect(apiErrorOf(() => store.deleteFile("1")).code).toBe("FILE_NOT_FOUND")
+  })
+
+  it("no toca las carpetas hermanas ni los datos iniciales", () => {
+    const store = createMockStore()
+    store.deleteFolder("1")
+    const names = store.getRoot().folders.map((f) => f.name)
+    expect(names).toEqual(expect.arrayContaining(["Fotos", "Carpeta vacía"]))
+    expect(getMockFolderContents("3").folder.name).toBe("Contratos")
+  })
+
+  it("ROOT_FOLDER_LOCKED (403) en Mi unidad", () => {
+    const error = apiErrorOf(() => createMockStore().deleteFolder(ALICE_ROOT))
+    expect(error.code).toBe("ROOT_FOLDER_LOCKED")
+    expect(error.status).toBe(403)
+  })
+
+  it("FORBIDDEN (403) con permiso read", () => {
+    const store = createMockStore()
+    expect(apiErrorOf(() => store.deleteFolder("9"))).toMatchObject({
+      code: "FORBIDDEN",
+      status: 403,
+    })
+    expect(store.getFolderContents("9").folder.name).toBe("Borradores")
+  })
+
+  it("RESOURCE_NOT_FOUND, FOLDER_NOT_FOUND e INVALID_ID", () => {
+    const store = createMockStore()
+    expect(apiErrorOf(() => store.deleteFolder("1", "bob")).code).toBe(
+      "RESOURCE_NOT_FOUND",
+    )
+    expect(apiErrorOf(() => store.deleteFolder("999")).code).toBe(
+      "FOLDER_NOT_FOUND",
+    )
+    expect(apiErrorOf(() => store.deleteFolder("abc")).code).toBe("INVALID_ID")
+  })
+})
+
+describe("store.deleteFile", () => {
+  const fileIds = (store: ReturnType<typeof createMockStore>) =>
+    store.getRoot().files.map((f) => f.id)
+
+  it("elimina solo ese archivo", () => {
+    const store = createMockStore()
+    const before = fileIds(store)
+    store.deleteFile("17")
+    expect(fileIds(store)).toEqual(before.filter((id) => id !== "17"))
+  })
+
+  it.each([
+    ["13", "uploading"],
+    ["15", "queued"],
+    ["18", "error"],
+  ])("también elimina el archivo %s (%s)", (id) => {
+    const store = createMockStore()
+    store.deleteFile(id)
+    expect(fileIds(store)).not.toContain(id)
+  })
+
+  it("FORBIDDEN (403) con permiso read", () => {
+    expect(apiErrorOf(() => createMockStore().deleteFile("40"))).toMatchObject({
+      code: "FORBIDDEN",
+      status: 403,
+    })
+  })
+
+  it("FILE_NOT_FOUND, INVALID_ID y RESOURCE_NOT_FOUND", () => {
+    const store = createMockStore()
+    expect(apiErrorOf(() => store.deleteFile("999")).code).toBe(
+      "FILE_NOT_FOUND",
+    )
+    expect(apiErrorOf(() => store.deleteFile("abc")).code).toBe("INVALID_ID")
+    expect(apiErrorOf(() => store.deleteFile("17", "bob")).code).toBe(
+      "RESOURCE_NOT_FOUND",
+    )
+  })
+})

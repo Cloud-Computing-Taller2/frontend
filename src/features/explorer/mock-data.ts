@@ -492,6 +492,10 @@ export interface MockStore {
   renameFolder: (id: string, name: string, asUser?: MockUser) => ApiFolderView
   /** PATCH /files/:id: cambia el nombre de un archivo (sin cambiar su tipo). */
   renameFile: (id: string, name: string, asUser?: MockUser) => ApiFileView
+  /** DELETE /folders/:id: elimina la carpeta y todo su contenido. */
+  deleteFolder: (id: string, asUser?: MockUser) => void
+  /** DELETE /files/:id: elimina el archivo (también si está subiendo o falló). */
+  deleteFile: (id: string, asUser?: MockUser) => void
 }
 
 /**
@@ -558,6 +562,42 @@ export function createMockStore(): MockStore {
   const getFolderContents = (id: string, asUser: MockUser = "alice") =>
     folderContents(db, id, asUser)
 
+  /** Mi unidad no se puede renombrar ni eliminar. */
+  const assertNotRoot = (folder: MockFolder) => {
+    if (folder.isRoot) {
+      throw new ApiRequestError(
+        "La carpeta raíz no se puede modificar.",
+        "ROOT_FOLDER_LOCKED",
+        403,
+      )
+    }
+  }
+
+  /**
+   * Busca el archivo con los errores del backend: INVALID_ID (400),
+   * FILE_NOT_FOUND (404) y los de su carpeta, porque el acceso a un archivo
+   * es el de la carpeta que lo contiene.
+   */
+  const findAccessibleFile = (id: string, asUser: MockUser) => {
+    if (!/^\d+$/.test(id)) {
+      throw new ApiRequestError(
+        "El identificador no es válido.",
+        "INVALID_ID",
+        400,
+      )
+    }
+    const file = db.files.find((f) => f.id === id)
+    if (!file) {
+      throw new ApiRequestError(
+        "El archivo no existe o fue eliminado.",
+        "FILE_NOT_FOUND",
+        404,
+      )
+    }
+    const { permission } = findAccessibleFolder(db, file.folderId, asUser)
+    return { file, permission }
+  }
+
   return {
     getFolderContents,
     getRoot: (asUser = "alice") => getFolderContents(ROOT_IDS[asUser], asUser),
@@ -589,13 +629,7 @@ export function createMockStore(): MockStore {
     renameFolder(id, name, asUser = "alice") {
       assertValidName(name)
       const { folder, permission, top } = findAccessibleFolder(db, id, asUser)
-      if (folder.isRoot) {
-        throw new ApiRequestError(
-          "La carpeta raíz no se puede modificar.",
-          "ROOT_FOLDER_LOCKED",
-          403,
-        )
-      }
+      assertNotRoot(folder)
       assertCanEdit(permission)
       if (folder.parentId !== null) {
         assertUniqueName("folder", folder.parentId, name, folder.id)
@@ -607,23 +641,7 @@ export function createMockStore(): MockStore {
 
     renameFile(id, name, asUser = "alice") {
       assertValidName(name)
-      if (!/^\d+$/.test(id)) {
-        throw new ApiRequestError(
-          "El identificador no es válido.",
-          "INVALID_ID",
-          400,
-        )
-      }
-      const file = db.files.find((f) => f.id === id)
-      if (!file) {
-        throw new ApiRequestError(
-          "El archivo no existe o fue eliminado.",
-          "FILE_NOT_FOUND",
-          404,
-        )
-      }
-      // El acceso a un archivo es el de su carpeta.
-      const { permission } = findAccessibleFolder(db, file.folderId, asUser)
+      const { file, permission } = findAccessibleFile(id, asUser)
       assertCanEdit(permission)
 
       const extensionError = validateFileRename(
@@ -642,6 +660,37 @@ export function createMockStore(): MockStore {
 
       file.name = normalizeName(name)
       return toFileView(file)
+    },
+
+    deleteFolder(id, asUser = "alice") {
+      const { folder, permission } = findAccessibleFolder(db, id, asUser)
+      assertNotRoot(folder)
+      assertCanEdit(permission)
+
+      // La carpeta, todas sus subcarpetas y los archivos de cada una.
+      const removed = new Set([folder.id])
+      let grew = true
+      while (grew) {
+        grew = false
+        for (const f of db.folders) {
+          if (
+            f.parentId !== null &&
+            removed.has(f.parentId) &&
+            !removed.has(f.id)
+          ) {
+            removed.add(f.id)
+            grew = true
+          }
+        }
+      }
+      db.folders = db.folders.filter((f) => !removed.has(f.id))
+      db.files = db.files.filter((f) => !removed.has(f.folderId))
+    },
+
+    deleteFile(id, asUser = "alice") {
+      const { file, permission } = findAccessibleFile(id, asUser)
+      assertCanEdit(permission)
+      db.files = db.files.filter((f) => f.id !== file.id)
     },
   }
 }

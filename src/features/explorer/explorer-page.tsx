@@ -1,9 +1,10 @@
-import { useCallback, useMemo, useState } from "react"
+import { useCallback, useMemo, useRef, useState } from "react"
 
 import { Skeleton } from "@/components/ui/skeleton"
 import { toast } from "@/components/ui/use-toast"
 import { cn } from "@/lib/utils"
 
+import { DeleteDialog } from "./components/delete-dialog"
 import { ExplorerBreadcrumbs } from "./components/explorer-breadcrumbs"
 import { ExplorerEmpty } from "./components/explorer-empty"
 import { ExplorerError } from "./components/explorer-error"
@@ -72,6 +73,12 @@ export interface ExplorerPageProps {
    * abierto. Sin este callback no aparece "Renombrar".
    */
   onRename?: (item: ExplorerItem, name: string) => Promise<void>
+  /**
+   * Elimina el elemento (en carpetas, con todo su contenido) después de
+   * confirmar. Si se rechaza, el diálogo muestra el message del
+   * ApiRequestError y queda abierto. Sin este callback no aparece "Eliminar".
+   */
+  onDelete?: (item: ExplorerItem) => Promise<void>
   defaultView?: ExplorerView
   defaultSort?: SortState
   className?: string
@@ -94,6 +101,7 @@ export function ExplorerPage({
   onDownload,
   onShare,
   onRename,
+  onDelete,
   defaultView = "list",
   defaultSort = DEFAULT_SORT,
   className,
@@ -107,6 +115,11 @@ export function ExplorerPage({
   const [renameTarget, setRenameTarget] = useState<ExplorerItem | null>(null)
   const [renameOpen, setRenameOpen] = useState(false)
   const renameFocus = useReturnFocus()
+  const [deleteTarget, setDeleteTarget] = useState<ExplorerItem | null>(null)
+  const [deleteOpen, setDeleteOpen] = useState(false)
+  // Tras eliminar, el "⋮" ya no existe: el foco va al contenido.
+  const contentRef = useRef<HTMLDivElement>(null)
+  const deleteFocus = useReturnFocus(contentRef)
 
   const canCreateFolder =
     status === "success" &&
@@ -128,8 +141,9 @@ export function ExplorerPage({
     if (onDownload) enabled.add("download")
     if (onShare) enabled.add("share")
     if (onRename) enabled.add("rename")
+    if (onDelete) enabled.add("delete")
     return enabled
-  }, [onDownload, onShare, onRename])
+  }, [onDownload, onShare, onRename, onDelete])
 
   const getActions = useCallback(
     (item: ExplorerItem) => getItemActions(item, enabledActions),
@@ -172,8 +186,10 @@ export function ExplorerPage({
         setRenameTarget(item)
         setRenameOpen(true)
         break
-      // Eliminar llega en el bloque siguiente.
       case "delete":
+        deleteFocus.capture(returnFocusTo)
+        setDeleteTarget(item)
+        setDeleteOpen(true)
         break
     }
   }
@@ -253,7 +269,9 @@ export function ExplorerPage({
         />
       </div>
 
-      {renderContent()}
+      <div ref={contentRef} tabIndex={-1} className="outline-none">
+        {renderContent()}
+      </div>
 
       {onCreateFolder && (
         <NameDialog
@@ -305,6 +323,19 @@ export function ExplorerPage({
             toast({ title: "Nombre actualizado" })
           }}
           onCloseAutoFocus={renameFocus.onCloseAutoFocus}
+        />
+      )}
+
+      {onDelete && deleteTarget && (
+        <DeleteDialog
+          item={deleteTarget}
+          open={deleteOpen}
+          onOpenChange={setDeleteOpen}
+          onConfirm={async () => {
+            await onDelete(deleteTarget)
+            toast({ title: "Eliminado" })
+          }}
+          onCloseAutoFocus={deleteFocus.onCloseAutoFocus}
         />
       )}
     </div>
