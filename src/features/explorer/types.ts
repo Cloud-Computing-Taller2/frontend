@@ -123,11 +123,6 @@ export interface CurrentFolder {
   permission: Permission
 }
 
-export interface Breadcrumb {
-  id: FolderId
-  name: string
-}
-
 interface BaseItem {
   id: string
   name: string
