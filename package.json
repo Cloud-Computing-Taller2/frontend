@@ -9,6 +9,7 @@
     "preview": "vp preview",
     "lint": "eslint --ext .ts,.tsx src",
     "typecheck": "tsc --noEmit",
+    "test": "vp test",
     "format": "vp fmt src '!**/*.{ts,tsx}'",
     "prepare": "vp config"
   },
