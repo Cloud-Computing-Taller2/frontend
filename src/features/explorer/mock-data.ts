@@ -9,8 +9,14 @@
  * porque se la compartieron en solo lectura (escenario de entrada directa).
  *
  * Ningún archivo de ejemplo supera 50 MB, el límite de subida del proyecto.
+ *
+ * getMockFolderContents y getMockRoot leen los datos iniciales (fijos).
+ * createMockStore() entrega una copia editable con las acciones que imitan
+ * las reglas y los errores del backend (la usa /dev-explorer).
  */
 import { ApiRequestError } from "@/lib/api"
+
+import { normalizeName, validateName } from "./utils/validate-name"
 
 import type {
   ApiFileView,
@@ -48,7 +54,7 @@ type MockFile = Omit<ApiFileView, "owner" | "shared"> & { ownerId: string }
 /** Id de la carpeta raíz "Mi unidad" de cada usuario. */
 const ROOT_IDS: Record<MockUser, string> = { alice: "100", bob: "200" }
 
-const folders: MockFolder[] = [
+const SEED_FOLDERS: readonly MockFolder[] = [
   // Raíces reales: una "Mi unidad" por usuario.
   {
     id: ROOT_IDS.alice,
@@ -128,7 +134,7 @@ const shares: { folderId: string; userId: string; permission: Permission }[] = [
 /** Archivos con share directo (no da acceso en estos datos: solo el ícono). */
 const sharedFileIds = new Set(["1", "11"])
 
-const files: MockFile[] = [
+const SEED_FILES: readonly MockFile[] = [
   // Documentos (1)
   {
     id: "20",
@@ -322,16 +328,26 @@ const files: MockFile[] = [
   },
 ]
 
+/** Las "tablas" que se pueden consultar y, en el store, modificar. */
+interface MockDb {
+  folders: MockFolder[]
+  files: MockFile[]
+}
+
+const SEED_DB: MockDb = {
+  folders: SEED_FOLDERS as MockFolder[],
+  files: SEED_FILES as MockFile[],
+}
+
 const userRef = (id: string): ApiOwnerRef =>
   Object.values(MOCK_USERS).find((u) => u.id === id) ?? {
     id,
     username: "desconocido",
   }
 
-const findFolder = (id: string) => folders.find((f) => f.id === id)
-
 /** La carpeta y sus padres, de la más cercana a la más alta. */
-function chainOf(folder: MockFolder): MockFolder[] {
+function chainOf(db: MockDb, folder: MockFolder): MockFolder[] {
+  const findFolder = (id: string) => db.folders.find((f) => f.id === id)
   const chain = [folder]
   let parent = folder.parentId ? findFolder(folder.parentId) : undefined
   while (parent) {
@@ -346,10 +362,11 @@ function chainOf(folder: MockFolder): MockFolder[] {
  * la carpeta compartida más cercana. null si no tiene acceso.
  */
 function accessOf(
+  db: MockDb,
   folder: MockFolder,
   userId: string,
 ): { permission: Permission; top: MockFolder } | null {
-  const chain = chainOf(folder)
+  const chain = chainOf(db, folder)
   if (folder.ownerId === userId) {
     return { permission: "owner", top: chain[chain.length - 1] ?? folder }
   }
@@ -385,13 +402,11 @@ function toFileView({ ownerId, ...file }: MockFile): ApiFileView {
 }
 
 /**
- * GET /folders/:id/contents. Si no se puede ver, lanza un ApiRequestError
- * con el mismo code, message y status que el cliente real.
+ * Busca la carpeta y el acceso del usuario, con los mismos errores que el
+ * backend: INVALID_ID (400), FOLDER_NOT_FOUND (404) y, sin ningún acceso,
+ * RESOURCE_NOT_FOUND (404) para no revelar que existe.
  */
-export function getMockFolderContents(
-  id: string,
-  asUser: MockUser = "alice",
-): ApiFolderContents {
+function findAccessibleFolder(db: MockDb, id: string, asUser: MockUser) {
   if (!/^\d+$/.test(id)) {
     throw new ApiRequestError(
       "El identificador no es válido.",
@@ -400,7 +415,7 @@ export function getMockFolderContents(
     )
   }
 
-  const folder = findFolder(id)
+  const folder = db.folders.find((f) => f.id === id)
   if (!folder) {
     throw new ApiRequestError(
       "La carpeta no existe o fue eliminada.",
@@ -409,32 +424,138 @@ export function getMockFolderContents(
     )
   }
 
-  // Sin ningún acceso, el backend responde 404 para no revelar que existe.
-  const access = accessOf(folder, MOCK_USERS[asUser].id)
+  const access = accessOf(db, folder, MOCK_USERS[asUser].id)
   if (!access) {
     throw new ApiRequestError("El recurso no existe", "RESOURCE_NOT_FOUND", 404)
   }
 
+  return { folder, ...access }
+}
+
+function folderContents(
+  db: MockDb,
+  id: string,
+  asUser: MockUser,
+): ApiFolderContents {
+  const { folder, permission, top } = findAccessibleFolder(db, id, asUser)
+
   // Padres visibles, desde el más alto hasta el padre directo.
-  const chain = chainOf(folder)
-  const topIndex = chain.indexOf(access.top)
+  const chain = chainOf(db, folder)
+  const topIndex = chain.indexOf(top)
   const ancestors = chain
     .slice(1, topIndex + 1)
     .reverse()
     .map((f) => ({ id: f.id, name: f.name }))
 
   return {
-    folder: toFolderView(folder, folder === access.top),
+    folder: toFolderView(folder, folder === top),
     ancestors,
-    permission: access.permission,
-    folders: folders
+    permission,
+    folders: db.folders
       .filter((f) => f.parentId === id)
       .map((f) => toFolderView(f)),
-    files: files.filter((f) => f.folderId === id).map(toFileView),
+    files: db.files.filter((f) => f.folderId === id).map(toFileView),
   }
+}
+
+/**
+ * GET /folders/:id/contents sobre los datos iniciales. Si no se puede ver,
+ * lanza un ApiRequestError con el mismo code, message y status que el
+ * cliente real.
+ */
+export function getMockFolderContents(
+  id: string,
+  asUser: MockUser = "alice",
+): ApiFolderContents {
+  return folderContents(SEED_DB, id, asUser)
 }
 
 /** GET /folders/root: contenido de "Mi unidad" del usuario. */
 export function getMockRoot(asUser: MockUser = "alice"): ApiFolderContents {
   return getMockFolderContents(ROOT_IDS[asUser], asUser)
+}
+
+export interface MockStore {
+  getRoot: (asUser?: MockUser) => ApiFolderContents
+  getFolderContents: (id: string, asUser?: MockUser) => ApiFolderContents
+  /** POST /folders: crea una carpeta dentro de parentId. */
+  createFolder: (
+    parentId: string,
+    name: string,
+    asUser?: MockUser,
+  ) => ApiFolderView
+}
+
+/**
+ * Copia editable de los datos de ejemplo. Cada store es independiente, así
+ * que las pruebas y /dev-explorer no se afectan entre sí. Valida en el
+ * mismo orden que el backend: primero el cuerpo (INVALID_ID, INVALID_NAME),
+ * luego el acceso (404), el permiso (FORBIDDEN 403) y los conflictos
+ * (DUPLICATE_NAME 409).
+ */
+export function createMockStore(): MockStore {
+  const db: MockDb = {
+    folders: SEED_FOLDERS.map((f) => ({ ...f })),
+    files: SEED_FILES.map((f) => ({ ...f })),
+  }
+  let nextId = 1000
+
+  const assertCanEdit = (permission: Permission) => {
+    if (permission === "read") {
+      throw new ApiRequestError(
+        "No tienes permiso para realizar esta acción.",
+        "FORBIDDEN",
+        403,
+      )
+    }
+  }
+
+  const assertValidName = (name: string) => {
+    const message = validateName(name)
+    if (message) throw new ApiRequestError(message, "INVALID_NAME", 400)
+  }
+
+  const getFolderContents = (id: string, asUser: MockUser = "alice") =>
+    folderContents(db, id, asUser)
+
+  return {
+    getFolderContents,
+    getRoot: (asUser = "alice") => getFolderContents(ROOT_IDS[asUser], asUser),
+
+    createFolder(parentId, name, asUser = "alice") {
+      assertValidName(name)
+      const { folder: parent, permission } = findAccessibleFolder(
+        db,
+        parentId,
+        asUser,
+      )
+      assertCanEdit(permission)
+
+      // Solo choca con otra carpeta del mismo padre; un archivo con el
+      // mismo nombre no cuenta.
+      const normalized = normalizeName(name)
+      const duplicate = db.folders.some(
+        (f) => f.parentId === parent.id && normalizeName(f.name) === normalized,
+      )
+      if (duplicate) {
+        throw new ApiRequestError(
+          "Ya existe una carpeta con ese nombre en esta ubicación.",
+          "DUPLICATE_NAME",
+          409,
+        )
+      }
+
+      const folder: MockFolder = {
+        id: String(nextId++),
+        name: normalized,
+        parentId: parent.id,
+        // La carpeta nueva es del dueño de la carpeta padre, así quien la
+        // creó con permiso edit la sigue viendo por el mismo share.
+        ownerId: parent.ownerId,
+        createdAt: new Date().toISOString(),
+      }
+      db.folders.push(folder)
+      return toFolderView(folder)
+    },
+  }
 }

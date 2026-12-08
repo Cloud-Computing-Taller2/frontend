@@ -1,6 +1,7 @@
 import { useMemo, useState } from "react"
 
 import { Skeleton } from "@/components/ui/skeleton"
+import { toast } from "@/components/ui/use-toast"
 import { cn } from "@/lib/utils"
 
 import { ExplorerBreadcrumbs } from "./components/explorer-breadcrumbs"
@@ -10,6 +11,8 @@ import { ExplorerSkeleton } from "./components/explorer-skeleton"
 import { ExplorerToolbar } from "./components/explorer-toolbar"
 import { FileGridView } from "./components/file-grid-view"
 import { FileListView } from "./components/file-list-view"
+import { NameDialog } from "./components/name-dialog"
+import { useReturnFocus } from "./hooks/use-return-focus"
 import { can } from "./utils/permissions"
 import { DEFAULT_SORT, sortItems } from "./utils/sort-items"
 import { getVisibleItems } from "./utils/visible-items"
@@ -40,6 +43,13 @@ export interface ExplorerPageProps {
   onNavigate: (target: NavTarget) => void
   /** Se llama al abrir un archivo listo. En la etapa 2 será la descarga. */
   onOpenFile: (item: FileItem) => void
+  /**
+   * Crea una carpeta con ese nombre (ya validado y sin espacios en los
+   * extremos) dentro de la carpeta actual. Si se rechaza, el diálogo
+   * muestra el message del ApiRequestError y queda abierto. Si no se
+   * entrega, o el permiso no lo permite, no aparece "Nueva carpeta".
+   */
+  onCreateFolder?: (name: string) => Promise<void>
   defaultView?: ExplorerView
   defaultSort?: SortState
   className?: string
@@ -58,12 +68,21 @@ export function ExplorerPage({
   onRetry,
   onNavigate,
   onOpenFile,
+  onCreateFolder,
   defaultView = "list",
   defaultSort = DEFAULT_SORT,
   className,
 }: ExplorerPageProps) {
   const [view, setView] = useState<ExplorerView>(defaultView)
   const [sort, setSort] = useState<SortState>(defaultSort)
+  const [creatingFolder, setCreatingFolder] = useState(false)
+  const createFocus = useReturnFocus()
+
+  const canCreateFolder =
+    status === "success" &&
+    !!data &&
+    !!onCreateFolder &&
+    can(data.folder.permission, "createFolder")
 
   const items = useMemo(
     () => (data ? sortItems(getVisibleItems(data.items), sort) : []),
@@ -127,10 +146,34 @@ export function ExplorerPage({
           onViewChange={setView}
           sort={sort}
           onSortChange={setSort}
+          onCreateFolder={
+            canCreateFolder
+              ? () => {
+                  createFocus.capture()
+                  setCreatingFolder(true)
+                }
+              : undefined
+          }
         />
       </div>
 
       {renderContent()}
+
+      {onCreateFolder && (
+        <NameDialog
+          open={creatingFolder}
+          onOpenChange={setCreatingFolder}
+          title="Nueva carpeta"
+          description={`Se creará dentro de «${data?.folder.name ?? ""}».`}
+          submitLabel="Crear"
+          pendingLabel="Creando…"
+          onSubmit={async (name) => {
+            await onCreateFolder(name)
+            toast({ title: "Carpeta creada" })
+          }}
+          onCloseAutoFocus={createFocus.onCloseAutoFocus}
+        />
+      )}
     </div>
   )
 }

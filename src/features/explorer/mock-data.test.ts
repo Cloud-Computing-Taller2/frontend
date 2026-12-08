@@ -3,7 +3,11 @@ import { describe, expect, it } from "vite-plus/test"
 import { ApiRequestError } from "@/lib/api"
 
 import { fromFolderContents } from "./adapters"
-import { getMockFolderContents, getMockRoot } from "./mock-data"
+import {
+  createMockStore,
+  getMockFolderContents,
+  getMockRoot,
+} from "./mock-data"
 
 import type { MockUser } from "./mock-data"
 import type { ApiFolderContents } from "./types"
@@ -218,5 +222,137 @@ describe("mock-data + adapters", () => {
       )
       expect(ui.items.every((i) => i.ownerName !== undefined)).toBe(true)
     }
+  })
+})
+
+describe("createMockStore", () => {
+  it("parte con los mismos datos que getMockFolderContents", () => {
+    const store = createMockStore()
+    expect(store.getRoot()).toEqual(getMockRoot())
+    expect(store.getFolderContents("3", "bob")).toEqual(contentsOf("3", "bob"))
+  })
+
+  it("cada store es independiente y no cambia los datos iniciales", () => {
+    const a = createMockStore()
+    const b = createMockStore()
+    a.createFolder(ALICE_ROOT, "Solo en a")
+
+    const names = (c: ApiFolderContents) => c.folders.map((f) => f.name)
+    expect(names(a.getRoot())).toContain("Solo en a")
+    expect(names(b.getRoot())).not.toContain("Solo en a")
+    expect(names(getMockRoot())).not.toContain("Solo en a")
+  })
+})
+
+describe("store.createFolder", () => {
+  it("crea la carpeta en el padre, con el nombre sin espacios", () => {
+    const store = createMockStore()
+    const created = store.createFolder(ALICE_ROOT, "  Recibos  ")
+
+    expect(created).toMatchObject({
+      name: "Recibos",
+      parentId: ALICE_ROOT,
+      isRoot: false,
+      owner: { username: "alice" },
+    })
+    const contents = store.getFolderContents(created.id)
+    expect(contents.folder.name).toBe("Recibos")
+    expect(contents.folders).toEqual([])
+    expect(contents.files).toEqual([])
+    expect(store.getRoot().folders.map((f) => f.id)).toContain(created.id)
+  })
+
+  it("da ids nuevos y distintos", () => {
+    const store = createMockStore()
+    const a = store.createFolder(ALICE_ROOT, "A")
+    const b = store.createFolder(ALICE_ROOT, "B")
+    expect(a.id).not.toBe(b.id)
+    expect(() => contentsOf(a.id)).toThrow(ApiRequestError)
+  })
+
+  it("también se puede crear dentro de una subcarpeta", () => {
+    const store = createMockStore()
+    const created = store.createFolder("3", "Firmados")
+    expect(store.getFolderContents(created.id).ancestors.at(-1)).toEqual({
+      id: "3",
+      name: "Contratos",
+    })
+  })
+
+  it("DUPLICATE_NAME (409) si ya hay una carpeta con ese nombre", () => {
+    const error = apiErrorOf(() =>
+      createMockStore().createFolder(ALICE_ROOT, "Fotos"),
+    )
+    expect(error.code).toBe("DUPLICATE_NAME")
+    expect(error.status).toBe(409)
+  })
+
+  it("compara tras quitar espacios y en NFC", () => {
+    const store = createMockStore()
+    expect(
+      apiErrorOf(() => store.createFolder(ALICE_ROOT, "  Fotos ")).code,
+    ).toBe("DUPLICATE_NAME")
+
+    store.createFolder(ALICE_ROOT, "Café")
+    expect(
+      apiErrorOf(() => store.createFolder(ALICE_ROOT, "Cafe\u0301")).code,
+    ).toBe("DUPLICATE_NAME")
+  })
+
+  it("distingue mayúsculas: 'fotos' no choca con 'Fotos'", () => {
+    expect(() =>
+      createMockStore().createFolder(ALICE_ROOT, "fotos"),
+    ).not.toThrow()
+  })
+
+  it("un archivo con el mismo nombre no cuenta como duplicado", () => {
+    expect(() =>
+      createMockStore().createFolder(ALICE_ROOT, "notas.txt"),
+    ).not.toThrow()
+  })
+
+  it("el mismo nombre en otra carpeta no es duplicado", () => {
+    expect(() => createMockStore().createFolder("1", "Fotos")).not.toThrow()
+  })
+
+  it.each(["", "   ", "a/b", "..", "a\u0000b", "x".repeat(256)])(
+    "INVALID_NAME (400) para %j",
+    (name) => {
+      const error = apiErrorOf(() =>
+        createMockStore().createFolder(ALICE_ROOT, name),
+      )
+      expect(error.code).toBe("INVALID_NAME")
+      expect(error.status).toBe(400)
+    },
+  )
+
+  it("FORBIDDEN (403) si el permiso es read", () => {
+    const store = createMockStore()
+    const error = apiErrorOf(() =>
+      store.createFolder(SHARED_WITH_ALICE, "Nueva"),
+    )
+    expect(error.code).toBe("FORBIDDEN")
+    expect(error.status).toBe(403)
+    expect(store.getFolderContents(SHARED_WITH_ALICE).folders).toHaveLength(
+      contentsOf(SHARED_WITH_ALICE).folders.length,
+    )
+  })
+
+  it("RESOURCE_NOT_FOUND (404) sin ningún acceso a la carpeta", () => {
+    const error = apiErrorOf(() =>
+      createMockStore().createFolder("1", "Nueva", "bob"),
+    )
+    expect(error.code).toBe("RESOURCE_NOT_FOUND")
+    expect(error.status).toBe(404)
+  })
+
+  it("FOLDER_NOT_FOUND (404) e INVALID_ID (400) para el padre", () => {
+    const store = createMockStore()
+    expect(apiErrorOf(() => store.createFolder("999", "A")).code).toBe(
+      "FOLDER_NOT_FOUND",
+    )
+    expect(apiErrorOf(() => store.createFolder("abc", "A")).code).toBe(
+      "INVALID_ID",
+    )
   })
 })
