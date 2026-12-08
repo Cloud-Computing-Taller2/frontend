@@ -1,6 +1,4 @@
-import { ApiRequestError } from "@/lib/api"
-// Por ahora no se exporta desde "@/lib/api"; se cambiará cuando lo haga.
-import { isApiErrorBody } from "@/lib/api/errors"
+import { ApiRequestError, isApiErrorBody } from "@/lib/api"
 
 import type { ApiErrorCode } from "../types"
 
