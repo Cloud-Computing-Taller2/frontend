@@ -15,7 +15,7 @@ export type ExplorerAction =
  * - read: solo abrir y descargar.
  */
 const ALLOWED_ACTIONS: Record<Permission, ReadonlySet<ExplorerAction>> = {
-  owner: new Set([
+  owner: new Set<ExplorerAction>([
     "open",
     "download",
     "createFolder",
@@ -23,8 +23,14 @@ const ALLOWED_ACTIONS: Record<Permission, ReadonlySet<ExplorerAction>> = {
     "delete",
     "share",
   ]),
-  edit: new Set(["open", "download", "createFolder", "rename", "delete"]),
-  read: new Set(["open", "download"]),
+  edit: new Set<ExplorerAction>([
+    "open",
+    "download",
+    "createFolder",
+    "rename",
+    "delete",
+  ]),
+  read: new Set<ExplorerAction>(["open", "download"]),
 }
 
 export function can(permission: Permission, action: ExplorerAction): boolean {
