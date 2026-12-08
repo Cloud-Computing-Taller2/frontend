@@ -1,13 +1,15 @@
 import { describe, expect, it } from "vite-plus/test"
 
-import { fromFolderContents, fromRootFolders, isApiError } from "./adapters"
-import { getMockFolderContents, getMockRootFolders } from "./mock-data"
+import { fromFolderContents, isApiError } from "./adapters"
+import { getMockFolderContents, getMockRoot } from "./mock-data"
 
 import type { MockUser } from "./mock-data"
 import type { ApiFolderContents } from "./types"
 
 const MAX_UPLOAD_BYTES = 50 * 1024 * 1024
 
+const ALICE_ROOT = "100"
+const BOB_ROOT = "200"
 /** Carpeta de bob compartida con alice en solo lectura. */
 const SHARED_WITH_ALICE = "4"
 /** Carpeta de alice ("Contratos") compartida con bob en solo lectura. */
@@ -19,9 +21,9 @@ function contentsOf(id: string, asUser: MockUser = "alice"): ApiFolderContents {
   return result
 }
 
-/** Recorre todas las carpetas alcanzables desde la raíz y la compartida. */
+/** Recorre todo lo que alice puede ver: su Mi unidad y lo compartido. */
 function allMockContents(): ApiFolderContents[] {
-  const pending = [...getMockRootFolders().map((f) => f.id), SHARED_WITH_ALICE]
+  const pending = [ALICE_ROOT, SHARED_WITH_ALICE]
   const seen = new Map<string, ApiFolderContents>()
 
   while (pending.length > 0) {
@@ -36,25 +38,35 @@ function allMockContents(): ApiFolderContents[] {
 
 const names = (list: { name: string }[]) => list.map((a) => a.name)
 
-describe("getMockRootFolders", () => {
-  it("devuelve solo carpetas raíz propias de alice", () => {
-    const roots = getMockRootFolders()
-    expect(roots.length).toBeGreaterThan(0)
-    expect(roots.every((f) => f.parentId === null)).toBe(true)
-    expect(roots.every((f) => f.owner.username === "alice")).toBe(true)
-    expect(roots.map((f) => f.id)).not.toContain(SHARED_WITH_ALICE)
+describe("getMockRoot", () => {
+  it("devuelve Mi unidad de alice con la forma de GET /folders/root", () => {
+    const root = getMockRoot()
+    expect(root.folder).toMatchObject({
+      id: ALICE_ROOT,
+      name: "Mi unidad",
+      parentId: null,
+      isRoot: true,
+    })
+    expect(root.ancestors).toEqual([])
+    expect(root.permission).toBe("owner")
   })
 
-  it("para bob devuelve sus propias carpetas raíz", () => {
-    expect(names(getMockRootFolders("bob"))).toEqual(["Proyecto compartido"])
+  it("trae carpetas y archivos sueltos", () => {
+    const root = getMockRoot()
+    expect(names(root.folders)).toEqual(
+      expect.arrayContaining(["Documentos", "Fotos", "Carpeta vacía"]),
+    )
+    expect(root.files.length).toBeGreaterThan(0)
   })
 
-  it("tiene la forma de la API (owner y shared, sin permission)", () => {
-    for (const folder of getMockRootFolders()) {
-      expect(folder).not.toHaveProperty("permission")
-      expect(folder.owner.id).toBe(folder.ownerId)
-      expect(typeof folder.shared).toBe("boolean")
-    }
+  it("es igual a pedir el contenido por su id", () => {
+    expect(getMockRoot()).toEqual(contentsOf(ALICE_ROOT))
+  })
+
+  it("bob tiene su propia Mi unidad", () => {
+    const root = getMockRoot("bob")
+    expect(root.folder.id).toBe(BOB_ROOT)
+    expect(names(root.folders)).toEqual(["Proyecto compartido"])
   })
 })
 
@@ -69,6 +81,13 @@ describe("getMockFolderContents", () => {
       expect(contents.folders.every((f) => f.parentId === id)).toBe(true)
       expect(contents.files.every((f) => f.folderId === id)).toBe(true)
       expect(contents.folder).not.toHaveProperty("permission")
+    }
+  })
+
+  it("isRoot es true solo en Mi unidad", () => {
+    for (const contents of allMockContents()) {
+      expect(contents.folder.isRoot).toBe(contents.folder.id === ALICE_ROOT)
+      expect(contents.folders.every((f) => !f.isRoot)).toBe(true)
     }
   })
 
@@ -102,19 +121,32 @@ describe("getMockFolderContents", () => {
       message: "El recurso no existe",
     })
   })
+
+  it("la Mi unidad de otro usuario no es accesible", () => {
+    expect(getMockFolderContents(BOB_ROOT, "alice")).toMatchObject({
+      code: "RESOURCE_NOT_FOUND",
+    })
+  })
 })
 
 describe("ancestors y parentId", () => {
-  it("raíz propia: ancestors vacío y parentId null", () => {
-    const contents = contentsOf("1")
-    expect(contents.permission).toBe("owner")
+  it("Mi unidad: ancestors vacío y parentId null", () => {
+    const contents = contentsOf(ALICE_ROOT)
     expect(contents.ancestors).toEqual([])
     expect(contents.folder.parentId).toBeNull()
   })
 
-  it("owner: desde la carpeta raíz hasta el padre, sin la actual", () => {
+  it("carpeta propia de primer nivel: ancestors empieza en Mi unidad", () => {
+    const contents = contentsOf("1")
+    expect(contents.permission).toBe("owner")
+    expect(contents.ancestors).toEqual([{ id: ALICE_ROOT, name: "Mi unidad" }])
+    expect(contents.folder.parentId).toBe(ALICE_ROOT)
+  })
+
+  it("owner: desde Mi unidad hasta el padre, sin la actual", () => {
     const contents = contentsOf("7")
     expect(contents.ancestors).toEqual([
+      { id: ALICE_ROOT, name: "Mi unidad" },
       { id: "1", name: "Documentos" },
       { id: "3", name: "Contratos" },
     ])
@@ -136,18 +168,17 @@ describe("ancestors y parentId", () => {
     expect(contents.folder.parentId).toBe("3")
   })
 
-  it("alice dentro de la carpeta compartida por bob", () => {
+  it("alice dentro de la carpeta compartida por bob: no ve su Mi unidad", () => {
     const contents = contentsOf("9")
     expect(contents.permission).toBe("read")
     expect(contents.ancestors).toEqual([
-      { id: "4", name: "Proyecto compartido" },
+      { id: SHARED_WITH_ALICE, name: "Proyecto compartido" },
     ])
   })
 })
 
 describe("mock-data + adapters", () => {
   it("todas las respuestas pasan por los adaptadores", () => {
-    expect(() => fromRootFolders(getMockRootFolders())).not.toThrow()
     for (const contents of allMockContents()) {
       const ui = fromFolderContents(contents)
       expect(ui.items).toHaveLength(

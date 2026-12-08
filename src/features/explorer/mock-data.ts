@@ -1,11 +1,12 @@
 /**
  * Datos de ejemplo con la forma REAL de la API (sin llamar al backend).
  * Se guardan como "tablas" y las funciones arman las respuestas de
- * GET /folders y GET /folders/:id/contents para un usuario, que luego pasan
- * por adapters.ts igual que pasará con la API.
+ * GET /folders/root y GET /folders/:id/contents para un usuario, que luego
+ * pasan por adapters.ts igual que pasará con la API.
  *
- * Usuarios: alice (por defecto) y bob. bob ve "Contratos" de alice porque
- * se la compartieron en solo lectura (escenario de entrada directa).
+ * Cada usuario tiene su carpeta raíz real "Mi unidad" (isRoot: true):
+ * alice (por defecto) la "100" y bob la "200". bob ve "Contratos" de alice
+ * porque se la compartieron en solo lectura (escenario de entrada directa).
  *
  * Ningún archivo de ejemplo supera 50 MB, el límite de subida del proyecto.
  */
@@ -15,7 +16,6 @@ import type {
   ApiFolderContents,
   ApiFolderView,
   ApiOwnerRef,
-  ApiRootFolders,
   Permission,
 } from "./types"
 
@@ -38,41 +38,55 @@ interface MockFolder {
   parentId: string | null
   ownerId: string
   createdAt: string
+  /** Solo la carpeta raíz "Mi unidad" de cada usuario. */
+  isRoot?: boolean
 }
 
 type MockFile = Omit<ApiFileView, "owner" | "shared"> & { ownerId: string }
 
+/** Id de la carpeta raíz "Mi unidad" de cada usuario. */
+const ROOT_IDS: Record<MockUser, string> = { alice: "100", bob: "200" }
+
 const folders: MockFolder[] = [
-  // Carpetas raíz de alice
+  // Raíces reales: una "Mi unidad" por usuario.
+  {
+    id: ROOT_IDS.alice,
+    name: "Mi unidad",
+    parentId: null,
+    ownerId: ALICE,
+    createdAt: "2026-09-01T08:00:00Z",
+    isRoot: true,
+  },
+  {
+    id: ROOT_IDS.bob,
+    name: "Mi unidad",
+    parentId: null,
+    ownerId: BOB,
+    createdAt: "2026-09-01T08:00:00Z",
+    isRoot: true,
+  },
+  // Dentro de Mi unidad de alice
   {
     id: "1",
     name: "Documentos",
-    parentId: null,
+    parentId: ROOT_IDS.alice,
     ownerId: ALICE,
     createdAt: "2026-11-02T10:15:00Z",
   },
   {
     id: "2",
     name: "Fotos",
-    parentId: null,
+    parentId: ROOT_IDS.alice,
     ownerId: ALICE,
     createdAt: "2026-11-20T18:30:00Z",
   },
   {
     id: "5",
     name: "Carpeta vacía",
-    parentId: null,
+    parentId: ROOT_IDS.alice,
     ownerId: ALICE,
     createdAt: "2026-12-06T22:45:00Z",
   },
-  {
-    id: "6",
-    name: "Varios",
-    parentId: null,
-    ownerId: ALICE,
-    createdAt: "2026-11-10T09:00:00Z",
-  },
-  // Subcarpetas de alice
   {
     id: "3",
     name: "Contratos",
@@ -87,11 +101,11 @@ const folders: MockFolder[] = [
     ownerId: ALICE,
     createdAt: "2026-12-07T14:00:00Z",
   },
-  // Carpeta raíz de bob, compartida con alice en solo lectura.
+  // Dentro de Mi unidad de bob; compartida con alice en solo lectura.
   {
     id: "4",
     name: "Proyecto compartido",
-    parentId: null,
+    parentId: ROOT_IDS.bob,
     ownerId: BOB,
     createdAt: "2026-10-11T09:00:00Z",
   },
@@ -177,11 +191,11 @@ const files: MockFile[] = [
     status: "uploading",
     createdAt: "2026-12-07T13:55:00Z",
   },
-  // Varios (6): todos los tipos y estados
+  // Archivos sueltos en Mi unidad de alice: todos los tipos y estados
   {
     id: "10",
     name: "presentación-final.pdf",
-    folderId: "6",
+    folderId: ROOT_IDS.alice,
     ownerId: ALICE,
     contentType: "application/pdf",
     sizeBytes: Math.round(3.4 * MB),
@@ -191,7 +205,7 @@ const files: MockFile[] = [
   {
     id: "11",
     name: "vacaciones.jpg",
-    folderId: "6",
+    folderId: ROOT_IDS.alice,
     ownerId: ALICE,
     contentType: "image/jpeg",
     sizeBytes: Math.round(2.1 * MB),
@@ -201,7 +215,7 @@ const files: MockFile[] = [
   {
     id: "12",
     name: "podcast-episodio-3.mp3",
-    folderId: "6",
+    folderId: ROOT_IDS.alice,
     ownerId: ALICE,
     contentType: "audio/mpeg",
     sizeBytes: 48 * MB,
@@ -211,7 +225,7 @@ const files: MockFile[] = [
   {
     id: "13",
     name: "demo-proyecto.mp4",
-    folderId: "6",
+    folderId: ROOT_IDS.alice,
     ownerId: ALICE,
     contentType: "video/mp4",
     sizeBytes: Math.round(42.7 * MB),
@@ -221,7 +235,7 @@ const files: MockFile[] = [
   {
     id: "14",
     name: "informe-semestral.docx",
-    folderId: "6",
+    folderId: ROOT_IDS.alice,
     ownerId: ALICE,
     contentType:
       "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
@@ -232,7 +246,7 @@ const files: MockFile[] = [
   {
     id: "15",
     name: "presupuesto-2027.xlsx",
-    folderId: "6",
+    folderId: ROOT_IDS.alice,
     ownerId: ALICE,
     contentType:
       "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
@@ -243,7 +257,7 @@ const files: MockFile[] = [
   {
     id: "16",
     name: "respaldo.zip",
-    folderId: "6",
+    folderId: ROOT_IDS.alice,
     ownerId: ALICE,
     contentType: "application/zip",
     sizeBytes: 35 * MB,
@@ -253,7 +267,7 @@ const files: MockFile[] = [
   {
     id: "17",
     name: "notas.txt",
-    folderId: "6",
+    folderId: ROOT_IDS.alice,
     ownerId: ALICE,
     contentType: "text/plain",
     sizeBytes: 512,
@@ -264,7 +278,7 @@ const files: MockFile[] = [
   {
     id: "22",
     name: "diagrama.svg",
-    folderId: "6",
+    folderId: ROOT_IDS.alice,
     ownerId: ALICE,
     contentType: null,
     sizeBytes: 18 * KB,
@@ -275,7 +289,7 @@ const files: MockFile[] = [
   {
     id: "18",
     name: "subida-fallida.png",
-    folderId: "6",
+    folderId: ROOT_IDS.alice,
     ownerId: ALICE,
     contentType: "image/png",
     sizeBytes: 900 * KB,
@@ -285,7 +299,7 @@ const files: MockFile[] = [
   {
     id: "19",
     name: "subida-cancelada.mov",
-    folderId: "6",
+    folderId: ROOT_IDS.alice,
     ownerId: ALICE,
     contentType: "video/quicktime",
     sizeBytes: 28 * MB,
@@ -366,6 +380,7 @@ function toFolderView(folder: MockFolder, isTop = false): ApiFolderView {
     createdAt: folder.createdAt,
     owner: userRef(folder.ownerId),
     shared: shares.some((s) => s.folderId === folder.id),
+    isRoot: folder.isRoot ?? false,
   }
 }
 
@@ -375,14 +390,6 @@ function toFileView({ ownerId, ...file }: MockFile): ApiFileView {
     owner: userRef(ownerId),
     shared: sharedFileIds.has(file.id),
   }
-}
-
-/** GET /folders: carpetas raíz propias del usuario. */
-export function getMockRootFolders(asUser: MockUser = "alice"): ApiRootFolders {
-  const userId = MOCK_USERS[asUser].id
-  return folders
-    .filter((f) => f.parentId === null && f.ownerId === userId)
-    .map((f) => toFolderView(f))
 }
 
 /** GET /folders/:id/contents. Devuelve un ApiError si no se puede ver. */
@@ -425,4 +432,11 @@ export function getMockFolderContents(
       .map((f) => toFolderView(f)),
     files: files.filter((f) => f.folderId === id).map(toFileView),
   }
+}
+
+/** GET /folders/root: contenido de "Mi unidad" del usuario. */
+export function getMockRoot(asUser: MockUser = "alice"): ApiFolderContents {
+  const result = getMockFolderContents(ROOT_IDS[asUser], asUser)
+  if ("code" in result) throw new Error("La raíz de ejemplo siempre existe")
+  return result
 }

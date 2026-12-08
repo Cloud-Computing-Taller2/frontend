@@ -34,6 +34,7 @@ const folderView = (
   createdAt: "2026-12-07T14:00:00Z",
   owner: alice,
   shared: false,
+  isRoot: false,
   ...overrides,
 })
 
@@ -63,6 +64,7 @@ const contents: ApiFolderContents = {
     createdAt: "2026-12-01T10:00:00Z",
     owner: alice,
     shared: true,
+    isRoot: false,
   },
   ancestors: [{ id: "1", name: "Documentos" }],
   permission: "edit",

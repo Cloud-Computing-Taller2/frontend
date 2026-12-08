@@ -42,6 +42,8 @@ export interface ApiFolderView {
   owner: ApiOwnerRef
   /** true solo si tiene shares directos vigentes (no heredados). */
   shared: boolean
+  /** true solo en la carpeta raíz "Mi unidad" de cada usuario. */
+  isRoot: boolean
 }
 
 /** FileItem del backend. Su owner puede ser distinto al de la carpeta. */
@@ -99,6 +101,8 @@ export type ApiErrorCode =
   | "INVALID_NAME"
   /** 403: tiene acceso, pero no el nivel suficiente para la acción. */
   | "FORBIDDEN"
+  /** 403: se intentó renombrar, eliminar o compartir "Mi unidad". */
+  | "ROOT_FOLDER_LOCKED"
   | "FOLDER_TOO_DEEP"
   | "EXTENSION_CHANGE_NOT_ALLOWED"
   | "FILE_NOT_READY"
