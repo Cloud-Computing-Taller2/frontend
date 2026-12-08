@@ -10,8 +10,9 @@
  *
  * Ningún archivo de ejemplo supera 50 MB, el límite de subida del proyecto.
  */
+import { ApiRequestError } from "@/lib/api"
+
 import type {
-  ApiError,
   ApiFileView,
   ApiFolderContents,
   ApiFolderView,
@@ -256,11 +257,11 @@ const files: MockFile[] = [
   },
   {
     id: "16",
-    name: "respaldo.zip",
+    name: "acta-reunión.md",
     folderId: ROOT_IDS.alice,
     ownerId: ALICE,
-    contentType: "application/zip",
-    sizeBytes: 35 * MB,
+    contentType: "text/markdown",
+    sizeBytes: 6 * KB,
     status: "ready",
     createdAt: "2026-08-14T07:00:00Z",
   },
@@ -277,7 +278,7 @@ const files: MockFile[] = [
   // contentType null: el tipo se deduce de la extensión.
   {
     id: "22",
-    name: "diagrama.svg",
+    name: "esquema.png",
     folderId: ROOT_IDS.alice,
     ownerId: ALICE,
     contentType: null,
@@ -285,7 +286,8 @@ const files: MockFile[] = [
     status: "ready",
     createdAt: "2026-12-02T09:30:00Z",
   },
-  // Estos dos NO deben mostrarse en la grilla.
+  // Subida fallida: se muestra con la marca "Error al subir" y solo se
+  // puede eliminar (si se ocultara, ocuparía el nombre sin poder borrarse).
   {
     id: "18",
     name: "subida-fallida.png",
@@ -295,16 +297,6 @@ const files: MockFile[] = [
     sizeBytes: 900 * KB,
     status: "error",
     createdAt: "2026-12-07T10:00:00Z",
-  },
-  {
-    id: "19",
-    name: "subida-cancelada.mov",
-    folderId: ROOT_IDS.alice,
-    ownerId: ALICE,
-    contentType: "video/quicktime",
-    sizeBytes: 28 * MB,
-    status: "cancelled",
-    createdAt: "2026-12-07T10:05:00Z",
   },
   // Proyecto compartido (4)
   {
@@ -392,27 +384,35 @@ function toFileView({ ownerId, ...file }: MockFile): ApiFileView {
   }
 }
 
-/** GET /folders/:id/contents. Devuelve un ApiError si no se puede ver. */
+/**
+ * GET /folders/:id/contents. Si no se puede ver, lanza un ApiRequestError
+ * con el mismo code, message y status que el cliente real.
+ */
 export function getMockFolderContents(
   id: string,
   asUser: MockUser = "alice",
-): ApiFolderContents | ApiError {
+): ApiFolderContents {
   if (!/^\d+$/.test(id)) {
-    return { code: "INVALID_ID", message: "El identificador no es válido." }
+    throw new ApiRequestError(
+      "El identificador no es válido.",
+      "INVALID_ID",
+      400,
+    )
   }
 
   const folder = findFolder(id)
   if (!folder) {
-    return {
-      code: "FOLDER_NOT_FOUND",
-      message: "La carpeta no existe o fue eliminada.",
-    }
+    throw new ApiRequestError(
+      "La carpeta no existe o fue eliminada.",
+      "FOLDER_NOT_FOUND",
+      404,
+    )
   }
 
   // Sin ningún acceso, el backend responde 404 para no revelar que existe.
   const access = accessOf(folder, MOCK_USERS[asUser].id)
   if (!access) {
-    return { code: "RESOURCE_NOT_FOUND", message: "El recurso no existe" }
+    throw new ApiRequestError("El recurso no existe", "RESOURCE_NOT_FOUND", 404)
   }
 
   // Padres visibles, desde el más alto hasta el padre directo.
@@ -436,7 +436,5 @@ export function getMockFolderContents(
 
 /** GET /folders/root: contenido de "Mi unidad" del usuario. */
 export function getMockRoot(asUser: MockUser = "alice"): ApiFolderContents {
-  const result = getMockFolderContents(ROOT_IDS[asUser], asUser)
-  if ("code" in result) throw new Error("La raíz de ejemplo siempre existe")
-  return result
+  return getMockFolderContents(ROOT_IDS[asUser], asUser)
 }

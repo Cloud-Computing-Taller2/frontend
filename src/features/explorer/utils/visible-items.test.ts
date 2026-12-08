@@ -2,6 +2,8 @@ import { describe, expect, it } from "vite-plus/test"
 
 import {
   getVisibleItems,
+  isFailedItem,
+  isUnavailableItem,
   isUploadingItem,
   isVisibleItem,
 } from "./visible-items"
@@ -38,7 +40,7 @@ describe("isVisibleItem", () => {
     ["ready", true],
     ["queued", true],
     ["uploading", true],
-    ["error", false],
+    ["error", true],
     ["cancelled", false],
   ])("archivo %s → %s", (status, expected) => {
     expect(isVisibleItem(file("1", status))).toBe(expected)
@@ -46,7 +48,7 @@ describe("isVisibleItem", () => {
 })
 
 describe("getVisibleItems", () => {
-  it("quita error y cancelled y mantiene el orden", () => {
+  it("quita solo los cancelled y mantiene el orden", () => {
     const items = [
       file("1", "error"),
       folder,
@@ -55,6 +57,7 @@ describe("getVisibleItems", () => {
       file("4", "uploading"),
     ]
     expect(getVisibleItems(items).map((i) => `${i.type}-${i.id}`)).toEqual([
+      "file-1",
       "folder-1",
       "file-2",
       "file-4",
@@ -62,7 +65,7 @@ describe("getVisibleItems", () => {
   })
 
   it("no modifica el arreglo original", () => {
-    const items = [file("1", "error")]
+    const items = [file("1", "cancelled")]
     getVisibleItems(items)
     expect(items).toHaveLength(1)
   })
@@ -75,5 +78,29 @@ describe("isUploadingItem", () => {
     expect(isUploadingItem(file("1", "ready"))).toBe(false)
     expect(isUploadingItem(file("1", "error"))).toBe(false)
     expect(isUploadingItem(folder)).toBe(false)
+  })
+})
+
+describe("isFailedItem", () => {
+  it("es true solo para archivos con status error", () => {
+    expect(isFailedItem(file("1", "error"))).toBe(true)
+    expect(isFailedItem(file("1", "ready"))).toBe(false)
+    expect(isFailedItem(file("1", "uploading"))).toBe(false)
+    expect(isFailedItem(folder)).toBe(false)
+  })
+})
+
+describe("isUnavailableItem", () => {
+  it.each<[FileStatus, boolean]>([
+    ["ready", false],
+    ["queued", true],
+    ["uploading", true],
+    ["error", true],
+  ])("archivo %s → %s", (status, expected) => {
+    expect(isUnavailableItem(file("1", status))).toBe(expected)
+  })
+
+  it("las carpetas siempre se pueden abrir", () => {
+    expect(isUnavailableItem(folder)).toBe(false)
   })
 })

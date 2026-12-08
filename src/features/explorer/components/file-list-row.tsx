@@ -1,19 +1,29 @@
 import { TableCell, TableRow } from "@/components/ui/table"
+import {
+  Tooltip,
+  TooltipContent,
+  TooltipTrigger,
+} from "@/components/ui/tooltip"
 import { cn } from "@/lib/utils"
 
 import { getFileKind } from "../utils/file-kind"
 import { formatBytes } from "../utils/format-bytes"
 import { formatDate, formatFullDate } from "../utils/format-date"
-import { isUploadingItem } from "../utils/visible-items"
+import {
+  isFailedItem,
+  isUnavailableItem,
+  isUploadingItem,
+} from "../utils/visible-items"
 import { FileTypeIcon } from "./file-type-icon"
 import { SharedBadge } from "./shared-badge"
+import { UploadErrorBadge } from "./upload-error-badge"
 import { UploadingIndicator } from "./uploading-indicator"
 
 import type { ExplorerItem } from "../types"
 
 interface FileListRowProps {
   item: ExplorerItem
-  /** Abre la carpeta o el archivo. No se llama si el archivo aún se está subiendo. */
+  /** Abre la carpeta o el archivo. No se llama si el archivo se está subiendo o falló. */
   onOpen: (item: ExplorerItem) => void
   /** Muestra la celda Propietario (la tabla la oculta si nadie trae ownerName). */
   showOwner?: boolean
@@ -26,21 +36,23 @@ export function FileListRow({
   showOwner = false,
 }: FileListRowProps) {
   const uploading = isUploadingItem(item)
+  const failed = isFailedItem(item)
+  const unavailable = isUnavailableItem(item)
 
   return (
     <TableRow
-      className={cn(uploading && "text-muted-foreground")}
+      className={cn(unavailable && "text-muted-foreground")}
       aria-busy={uploading || undefined}
     >
       <TableCell className="max-w-0 py-2">
         <div className="flex min-w-0 items-center gap-3">
           <FileTypeIcon
             kind={getFileKind(item)}
-            className={cn(uploading && "opacity-50")}
+            className={cn(unavailable && "opacity-50")}
           />
           <button
             type="button"
-            disabled={uploading}
+            disabled={unavailable}
             onClick={() => onOpen(item)}
             title={item.name}
             className="min-w-0 truncate rounded-sm text-left font-medium hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:cursor-default disabled:no-underline"
@@ -51,6 +63,7 @@ export function FileListRow({
           {uploading && (
             <UploadingIndicator status={item.status} className="shrink-0" />
           )}
+          {failed && <UploadErrorBadge className="shrink-0" />}
         </div>
       </TableCell>
       {showOwner && (
@@ -58,11 +71,13 @@ export function FileListRow({
           {item.ownerName ?? "—"}
         </TableCell>
       )}
-      <TableCell
-        className="hidden whitespace-nowrap py-2 text-muted-foreground sm:table-cell"
-        title={formatFullDate(item.createdAt)}
-      >
-        {formatDate(item.createdAt)}
+      <TableCell className="hidden whitespace-nowrap py-2 text-muted-foreground sm:table-cell">
+        <Tooltip>
+          <TooltipTrigger asChild>
+            <time dateTime={item.createdAt}>{formatDate(item.createdAt)}</time>
+          </TooltipTrigger>
+          <TooltipContent>{formatFullDate(item.createdAt)}</TooltipContent>
+        </Tooltip>
       </TableCell>
       <TableCell className="whitespace-nowrap py-2 text-right text-muted-foreground">
         {item.type === "file" ? formatBytes(item.sizeBytes) : "—"}

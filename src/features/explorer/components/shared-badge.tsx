@@ -1,5 +1,10 @@
 import { Users } from "lucide-react"
 
+import {
+  Tooltip,
+  TooltipContent,
+  TooltipTrigger,
+} from "@/components/ui/tooltip"
 import { cn } from "@/lib/utils"
 
 interface SharedBadgeProps {
@@ -13,15 +18,19 @@ export function SharedBadge({ shared, className }: SharedBadgeProps) {
   if (!shared) return null
 
   return (
-    <span
-      title="Compartido"
-      className={cn(
-        "inline-flex shrink-0 items-center text-muted-foreground",
-        className,
-      )}
-    >
-      <Users aria-hidden className="size-4" />
-      <span className="sr-only">Compartido</span>
-    </span>
+    <Tooltip>
+      <TooltipTrigger asChild>
+        <span
+          className={cn(
+            "inline-flex shrink-0 items-center text-muted-foreground",
+            className,
+          )}
+        >
+          <Users aria-hidden className="size-4" />
+          <span className="sr-only">Compartido</span>
+        </span>
+      </TooltipTrigger>
+      <TooltipContent>Compartido</TooltipContent>
+    </Tooltip>
   )
 }

@@ -1,6 +1,8 @@
 import { describe, expect, it } from "vite-plus/test"
 
-import { fromFolderContents, isApiError } from "./adapters"
+import { ApiRequestError } from "@/lib/api"
+
+import { fromFolderContents } from "./adapters"
 import { getMockFolderContents, getMockRoot } from "./mock-data"
 
 import type { MockUser } from "./mock-data"
@@ -16,9 +18,18 @@ const SHARED_WITH_ALICE = "4"
 const SHARED_WITH_BOB = "3"
 
 function contentsOf(id: string, asUser: MockUser = "alice"): ApiFolderContents {
-  const result = getMockFolderContents(id, asUser)
-  if (isApiError(result)) throw new Error(`${id}: ${result.code}`)
-  return result
+  return getMockFolderContents(id, asUser)
+}
+
+/** Ejecuta fn y devuelve el ApiRequestError que lanza. */
+function apiErrorOf(fn: () => unknown): ApiRequestError {
+  try {
+    fn()
+  } catch (error) {
+    if (error instanceof ApiRequestError) return error
+    throw error
+  }
+  throw new Error("Se esperaba un ApiRequestError")
 }
 
 /** Recorre todo lo que alice puede ver: su Mi unidad y lo compartido. */
@@ -105,27 +116,48 @@ describe("getMockFolderContents", () => {
     expect(contentsOf(SHARED_WITH_ALICE).folders[0]?.shared).toBe(false)
   })
 
-  it("devuelve FOLDER_NOT_FOUND si la carpeta no existe", () => {
-    expect(getMockFolderContents("999")).toMatchObject({
+  it("lanza FOLDER_NOT_FOUND (404) si la carpeta no existe", () => {
+    expect(apiErrorOf(() => getMockFolderContents("999"))).toMatchObject({
       code: "FOLDER_NOT_FOUND",
+      status: 404,
     })
   })
 
-  it("devuelve INVALID_ID si el id no es numérico", () => {
-    expect(getMockFolderContents("abc")).toMatchObject({ code: "INVALID_ID" })
+  it("lanza INVALID_ID (400) si el id no es numérico", () => {
+    expect(apiErrorOf(() => getMockFolderContents("abc"))).toMatchObject({
+      code: "INVALID_ID",
+      status: 400,
+    })
   })
 
-  it("devuelve RESOURCE_NOT_FOUND si el usuario no tiene ningún acceso", () => {
-    expect(getMockFolderContents("1", "bob")).toEqual({
-      code: "RESOURCE_NOT_FOUND",
-      message: "El recurso no existe",
-    })
+  it("lanza RESOURCE_NOT_FOUND (404) si el usuario no tiene ningún acceso", () => {
+    const error = apiErrorOf(() => getMockFolderContents("1", "bob"))
+    expect(error).toMatchObject({ code: "RESOURCE_NOT_FOUND", status: 404 })
+    expect(error.message).toBe("El recurso no existe")
   })
 
   it("la Mi unidad de otro usuario no es accesible", () => {
-    expect(getMockFolderContents(BOB_ROOT, "alice")).toMatchObject({
-      code: "RESOURCE_NOT_FOUND",
-    })
+    expect(
+      apiErrorOf(() => getMockFolderContents(BOB_ROOT, "alice")),
+    ).toMatchObject({ code: "RESOURCE_NOT_FOUND" })
+  })
+
+  it("los archivos de ejemplo usan extensiones permitidas por el backend", () => {
+    const allowed =
+      /\.(png|jpe?g|webp|gif|raw|mp3|wav|ogg|m4a|flac|aac|mp4|mov|mkv|avi|pdf|docx?|pptx?|xlsx?|odt|txt|csv|md)$/i
+    for (const contents of allMockContents()) {
+      for (const file of contents.files) {
+        expect(file.name, file.name).toMatch(allowed)
+      }
+    }
+  })
+
+  it("no manda archivos cancelados, pero sí los que fallaron al subir", () => {
+    const statuses = allMockContents().flatMap((c) =>
+      c.files.map((f) => f.status),
+    )
+    expect(statuses).not.toContain("cancelled")
+    expect(statuses).toContain("error")
   })
 })
 

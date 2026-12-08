@@ -26,7 +26,8 @@ export interface ExplorerPageProps {
   status: ExplorerStatus
   /**
    * Textos del estado de error; si se omiten se usan los genéricos.
-   * Para un ApiError, pasa su message tal cual en errorMessage.
+   * Para un ApiRequestError, pasa su message tal cual en errorMessage
+   * (getErrorMessage lo hace).
    */
   errorTitle?: string
   errorMessage?: string
