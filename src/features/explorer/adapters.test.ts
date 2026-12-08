@@ -1,12 +1,15 @@
 import { describe, expect, it } from "vite-plus/test"
 
 import {
+  buildNavigationPath,
   fromFileView,
   fromFolderContents,
   fromFolderView,
   fromRootFolders,
   isApiError,
   ROOT_FOLDER,
+  ROOT_PATH_ITEM,
+  SHARED_PATH_ITEM,
 } from "./adapters"
 
 import type {
@@ -146,6 +149,13 @@ describe("fromFolderContents", () => {
     ])
   })
 
+  it("incluye la ruta de navegación según el permiso", () => {
+    expect(result.path).toEqual([
+      SHARED_PATH_ITEM,
+      { target: { kind: "folder", id: "1" }, name: "Documentos" },
+    ])
+  })
+
   it("aplica el permiso de la carpeta a cada elemento", () => {
     expect(result.items.every((i) => i.permission === "edit")).toBe(true)
   })
@@ -169,10 +179,62 @@ describe("fromFolderContents", () => {
   })
 })
 
+describe("buildNavigationPath", () => {
+  const ancestors = [
+    { id: "1", name: "Documentos" },
+    { id: "3", name: "Contratos" },
+  ]
+
+  it("owner: Mi unidad seguido de los ancestros", () => {
+    expect(
+      buildNavigationPath({ ...contents, permission: "owner", ancestors }),
+    ).toEqual([
+      { target: { kind: "root" }, name: "Mi unidad" },
+      { target: { kind: "folder", id: "1" }, name: "Documentos" },
+      { target: { kind: "folder", id: "3" }, name: "Contratos" },
+    ])
+  })
+
+  it.each(["edit", "read"] as const)(
+    "%s: Compartido conmigo seguido de los ancestros",
+    (permission) => {
+      expect(
+        buildNavigationPath({ ...contents, permission, ancestors }),
+      ).toEqual([
+        { target: { kind: "shared" }, name: "Compartido conmigo" },
+        { target: { kind: "folder", id: "1" }, name: "Documentos" },
+        { target: { kind: "folder", id: "3" }, name: "Contratos" },
+      ])
+    },
+  )
+
+  it("owner sin ancestros (carpeta raíz): solo Mi unidad", () => {
+    expect(
+      buildNavigationPath({ ...contents, permission: "owner", ancestors: [] }),
+    ).toEqual([ROOT_PATH_ITEM])
+  })
+
+  it("compartida sin ancestros (entrada directa): solo Compartido conmigo", () => {
+    expect(
+      buildNavigationPath({ ...contents, permission: "read", ancestors: [] }),
+    ).toEqual([SHARED_PATH_ITEM])
+  })
+
+  it("no incluye la carpeta actual", () => {
+    const path = buildNavigationPath(contents)
+    expect(
+      path.some(
+        (p) => p.target.kind === "folder" && p.target.id === contents.folder.id,
+      ),
+    ).toBe(false)
+  })
+})
+
 describe("fromRootFolders", () => {
   it('arma "Mi unidad" con id null y permiso owner', () => {
     const result = fromRootFolders([folderView("1", "Documentos")])
     expect(result.folder).toEqual(ROOT_FOLDER)
+    expect(result.path).toEqual([])
     expect(result.folder).toMatchObject({ id: null, name: "Mi unidad" })
   })
 

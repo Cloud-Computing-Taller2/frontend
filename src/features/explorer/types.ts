@@ -157,8 +157,29 @@ export interface FileItem extends BaseItem {
  */
 export type ExplorerItem = FolderItem | FileItem
 
+/**
+ * Destino de navegación. "Compartido conmigo" no es una carpeta: es un
+ * destino especial cuya pantalla es de otro módulo. Si "Mi unidad" pasa a
+ * ser una carpeta real, dejaría de usarse { kind: "root" }.
+ */
+export type NavTarget =
+  | { kind: "root" }
+  | { kind: "shared" }
+  | { kind: "folder"; id: string }
+
+/** Un elemento de la ruta de navegación. */
+export interface NavPathItem {
+  target: NavTarget
+  name: string
+}
+
 /** Contenido de una carpeta ya adaptado para la UI. */
 export interface FolderContents {
   folder: CurrentFolder
+  /**
+   * Ruta de navegación hasta la carpeta padre, sin incluir la actual
+   * (la UI la muestra al final). Vacía en "Mi unidad".
+   */
+  path: NavPathItem[]
   items: ExplorerItem[]
 }

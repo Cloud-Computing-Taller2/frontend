@@ -12,10 +12,17 @@ import type {
   FileItem,
   FolderContents,
   FolderItem,
+  NavPathItem,
   Permission,
 } from "./types"
 
+// ─── "Mi unidad" y "Compartido conmigo" ─────────────────────────────────
+// Toda la representación de "Mi unidad" vive aquí. Si el backend la crea
+// como carpeta real (con id propio, como primer elemento de ancestors),
+// basta con ajustar ROOT_FOLDER, buildNavigationPath y fromRootFolders.
+
 export const ROOT_FOLDER_NAME = "Mi unidad"
+export const SHARED_WITH_ME_NAME = "Compartido conmigo"
 
 /** Carpeta raíz: no existe en la API; el usuario es owner. */
 export const ROOT_FOLDER: CurrentFolder = {
@@ -24,6 +31,35 @@ export const ROOT_FOLDER: CurrentFolder = {
   parentId: null,
   permission: "owner",
 }
+
+export const ROOT_PATH_ITEM: NavPathItem = {
+  target: { kind: "root" },
+  name: ROOT_FOLDER_NAME,
+}
+
+export const SHARED_PATH_ITEM: NavPathItem = {
+  target: { kind: "shared" },
+  name: SHARED_WITH_ME_NAME,
+}
+
+/**
+ * Ruta de navegación de una carpeta, sin incluir la actual:
+ * - owner → [Mi unidad, ...ancestors]
+ * - edit o read → [Compartido conmigo, ...ancestors]
+ */
+export function buildNavigationPath(api: ApiFolderContents): NavPathItem[] {
+  const start = api.permission === "owner" ? ROOT_PATH_ITEM : SHARED_PATH_ITEM
+
+  return [
+    start,
+    ...api.ancestors.map((a): NavPathItem => ({
+      target: { kind: "folder", id: a.id },
+      name: a.name,
+    })),
+  ]
+}
+
+// ─── Carpetas y archivos ────────────────────────────────────────────────
 
 export function fromFolderView(
   folder: ApiFolderView,
@@ -74,6 +110,7 @@ export function fromFolderContents(api: ApiFolderContents): FolderContents {
       parentId: folder.parentId,
       permission,
     },
+    path: buildNavigationPath(api),
     items: [
       ...api.folders.map((f) => fromFolderView(f, permission)),
       ...api.files.map((f) => fromFileView(f, permission)),
@@ -85,6 +122,7 @@ export function fromFolderContents(api: ApiFolderContents): FolderContents {
 export function fromRootFolders(api: ApiRootFolders): FolderContents {
   return {
     folder: ROOT_FOLDER,
+    path: [],
     items: api.map((f) => fromFolderView(f, "owner")),
   }
 }
