@@ -14,7 +14,7 @@ import type { ExplorerItem, FileItem, NavTarget } from "./types"
 
 export interface ConnectedExplorerProps extends Pick<
   ExplorerPageProps,
-  "defaultView" | "defaultSort" | "className"
+  "defaultView" | "defaultSort" | "className" | "toolbarActions"
 > {
   /**
    * Qué mostrar: "Mi unidad" o una carpeta. Con { kind: "shared" } no
