@@ -1,29 +1,23 @@
 import { useNavigate } from "@tanstack/react-router"
 
-import { toast } from "@/components/ui/use-toast"
-import { ExplorerPage } from "@/features/explorer"
+import { ConnectedExplorer, useFolderContents } from "@/features/explorer"
 import { UploadButton, UploadDropzone } from "@/features/upload"
-import { api } from "@/lib/api"
 
-import type { UseQueryResult } from "@tanstack/react-query"
-import type {
-  ApiDownload,
-  FileItem,
-  FolderContents,
-  NavTarget,
-} from "@/features/explorer"
+import type { NavTarget } from "@/features/explorer"
 
 interface FolderScreenProps {
-  query: UseQueryResult<FolderContents>
+  /** Qué carpeta mostrar: "Mi unidad" o una carpeta por id. */
+  target: NavTarget
 }
 
-/** Muestra una carpeta: explorador, botón de subir y zona de arrastre */
-export function FolderScreen({ query }: FolderScreenProps) {
+/** Muestra una carpeta: explorador, botón de subir y zona de arrastre. */
+export function FolderScreen({ target }: FolderScreenProps) {
   const navigate = useNavigate()
-  const { data, status, error, refetch } = query
+  // Es la misma consulta que usa ConnectedExplorer: no se pide dos veces.
+  const { data } = useFolderContents(target)
 
-  const goTo = (target: NavTarget) => {
-    switch (target.kind) {
+  const goTo = (next: NavTarget) => {
+    switch (next.kind) {
       case "root":
         void navigate({ to: "/drive" })
         break
@@ -33,44 +27,21 @@ export function FolderScreen({ query }: FolderScreenProps) {
       case "folder":
         void navigate({
           to: "/folder/$folderId",
-          params: { folderId: target.id },
+          params: { folderId: next.id },
         })
         break
     }
-  }
-
-  // pide la URL firmada y la abre: el navegador descarga el archivo
-  const download = async (item: FileItem) => {
-    const { data: result } = await api.get<ApiDownload>(
-      `/files/${item.id}/download`,
-    )
-    window.location.assign(result.url)
   }
 
   const canUpload = data !== undefined && data.folder.permission !== "read"
 
   return (
     <UploadDropzone folderId={data?.folder.id ?? ""} enabled={canUpload}>
-      <div className="space-y-4">
-        {canUpload && <UploadButton folderId={data.folder.id} />}
-        <ExplorerPage
-          data={data}
-          status={status === "pending" ? "loading" : status}
-          errorMessage={error?.message}
-          onRetry={() => void refetch()}
-          onNavigate={goTo}
-          onOpenFile={(item) => {
-            download(item).catch((e: Error) =>
-              toast({
-                variant: "destructive",
-                title: "No se pudo abrir",
-                description: e.message,
-              }),
-            )
-          }}
-          onDownload={download}
-        />
-      </div>
+      <ConnectedExplorer
+        target={target}
+        onNavigate={goTo}
+        toolbarActions={canUpload && <UploadButton folderId={data.folder.id} />}
+      />
     </UploadDropzone>
   )
 }
