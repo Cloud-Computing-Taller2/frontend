@@ -1,5 +1,7 @@
 import { useCallback, useMemo, useRef, useState } from "react"
 
+import type { ReactNode } from "react"
+
 import { Skeleton } from "@/components/ui/skeleton"
 import { toast } from "@/components/ui/use-toast"
 import { cn } from "@/lib/utils"
@@ -79,6 +81,12 @@ export interface ExplorerPageProps {
    * ApiRequestError y queda abierto. Sin este callback no aparece "Eliminar".
    */
   onDelete?: (item: ExplorerItem) => Promise<void>
+  /**
+   * Botones extra para la barra, junto a "Nueva carpeta" (por ejemplo,
+   * "Subir archivo" del módulo de carga). Se muestran siempre: quien los
+   * pasa decide si corresponden según el permiso o el estado.
+   */
+  toolbarActions?: ReactNode
   defaultView?: ExplorerView
   defaultSort?: SortState
   className?: string
@@ -102,6 +110,7 @@ export function ExplorerPage({
   onShare,
   onRename,
   onDelete,
+  toolbarActions,
   defaultView = "list",
   defaultSort = DEFAULT_SORT,
   className,
@@ -258,6 +267,7 @@ export function ExplorerPage({
           onViewChange={setView}
           sort={sort}
           onSortChange={setSort}
+          actions={toolbarActions}
           onCreateFolder={
             canCreateFolder
               ? () => {

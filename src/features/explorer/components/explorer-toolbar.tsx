@@ -1,5 +1,7 @@
 import { ArrowDown, ArrowUp, FolderPlus, LayoutGrid, List } from "lucide-react"
 
+import type { ReactNode } from "react"
+
 import { Button } from "@/components/ui/button"
 import {
   Select,
@@ -24,14 +26,20 @@ interface ExplorerToolbarProps {
   onSortChange: (sort: SortState) => void
   /** Si se entrega, muestra el botón "Nueva carpeta". */
   onCreateFolder?: () => void
+  /**
+   * Botones extra de la pantalla (por ejemplo, "Subir archivo"). Se
+   * muestran junto a "Nueva carpeta", con la misma alineación.
+   */
+  actions?: ReactNode
   className?: string
 }
 
 const SORT_OPTIONS = Object.keys(SORT_LABELS) as SortBy[]
 
 /**
- * Barra con "Nueva carpeta" (si se permite), el criterio de orden, su
- * dirección y el selector lista/cuadrícula.
+ * Barra con "Nueva carpeta" (si se permite), las acciones extra de la
+ * pantalla, el criterio de orden, su dirección y el selector
+ * lista/cuadrícula.
  */
 export function ExplorerToolbar({
   view,
@@ -39,6 +47,7 @@ export function ExplorerToolbar({
   sort,
   onSortChange,
   onCreateFolder,
+  actions,
   className,
 }: ExplorerToolbarProps) {
   const ascending = sort.dir === "asc"
@@ -51,6 +60,7 @@ export function ExplorerToolbar({
           Nueva carpeta
         </Button>
       )}
+      {actions}
       <div className="flex items-center gap-1">
         <Select
           value={sort.by}
