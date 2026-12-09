@@ -16,8 +16,8 @@ function DriveLayout() {
   const queryClient = useQueryClient()
 
   return (
-    // cuando se sube un archivo, invalida la clave base de las carpetas para refrescar la vista
-    <UploadsProvider onUploadReady={() => void refreshExplorer(queryClient)}>
+    // Cuando una subida termina (lista, con error o cancelada), refresca las carpetas
+    <UploadsProvider onUploadSettled={() => void refreshExplorer(queryClient)}>
       <div className="flex h-dvh flex-col">
         <header className="flex h-14 shrink-0 items-center gap-2 border-b px-4">
           <HardDrive aria-hidden className="size-6 text-primary" />
