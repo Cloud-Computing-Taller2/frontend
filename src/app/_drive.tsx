@@ -2,7 +2,7 @@ import { useQueryClient } from "@tanstack/react-query"
 import { createFileRoute, Link, Outlet } from "@tanstack/react-router"
 import { HardDrive, Users } from "lucide-react"
 
-import { FOLDERS_KEY } from "@/features/drive/queries"
+import { refreshExplorer } from "@/features/explorer"
 import { UploadPanel, UploadsProvider } from "@/features/upload"
 
 export const Route = createFileRoute("/_drive")({
@@ -17,11 +17,7 @@ function DriveLayout() {
 
   return (
     // cuando se sube un archivo, invalida la clave base de las carpetas para refrescar la vista
-    <UploadsProvider
-      onUploadReady={() =>
-        void queryClient.invalidateQueries({ queryKey: FOLDERS_KEY })
-      }
-    >
+    <UploadsProvider onUploadReady={() => void refreshExplorer(queryClient)}>
       <div className="flex h-dvh flex-col">
         <header className="flex h-14 shrink-0 items-center gap-2 border-b px-4">
           <HardDrive aria-hidden className="size-6 text-primary" />
