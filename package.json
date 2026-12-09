@@ -14,7 +14,7 @@
     "prepare": "vp config"
   },
   "dependencies": {
-    "@hookform/resolvers": "3.6.0",
+    "@hookform/resolvers": "5.9.2",
     "@icons-pack/react-simple-icons": "9.5.0",
     "@radix-ui/react-accordion": "1.1.2",
     "@radix-ui/react-alert-dialog": "1.0.5",
@@ -55,7 +55,7 @@
     "react": "rc",
     "react-day-picker": "8.10.1",
     "react-dom": "rc",
-    "react-hook-form": "7.52.0",
+    "react-hook-form": "^7.93.0",
     "tailwind-merge": "2.3.0",
     "tailwindcss": "3.4.4",
     "tailwindcss-animate": "1.0.7",
