@@ -333,6 +333,9 @@ export function ExplorerPage({
           onOpenChange={setDeleteOpen}
           onConfirm={async () => {
             await onDelete(deleteTarget)
+            // Su "⋮" va a desaparecer cuando la lista se actualice: el
+            // foco va al contenido sin depender de cuándo ocurra eso.
+            deleteFocus.clear()
             toast({ title: "Eliminado" })
           }}
           onCloseAutoFocus={deleteFocus.onCloseAutoFocus}

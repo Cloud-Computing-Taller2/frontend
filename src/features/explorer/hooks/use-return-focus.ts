@@ -19,6 +19,14 @@ export function useReturnFocus(fallbackRef?: RefObject<HTMLElement | null>) {
     target.current = el instanceof HTMLElement ? el : null
   }, [])
 
+  /**
+   * Olvida el elemento guardado, para que el foco vaya al de respaldo
+   * (por ejemplo, tras eliminar, aunque el "⋮" aún no haya desaparecido).
+   */
+  const clear = useCallback(() => {
+    target.current = null
+  }, [])
+
   const onCloseAutoFocus = useCallback(
     (event: Event) => {
       const el = target.current
@@ -36,5 +44,5 @@ export function useReturnFocus(fallbackRef?: RefObject<HTMLElement | null>) {
     [fallbackRef],
   )
 
-  return { capture, onCloseAutoFocus }
+  return { capture, clear, onCloseAutoFocus }
 }
