@@ -1,4 +1,4 @@
-import { mimeTypeFor } from "./mime-types"
+import { mimeTypeFor } from "@/features/upload"
 
 import type { ExplorerItem } from "../types"
 
@@ -24,7 +24,7 @@ export const FILE_KIND_LABELS: Record<FileKind, string> = {
   other: "Archivo",
 }
 
-// Clasificación de los MIME de MIME_BY_EXTENSION (ver mime-types.ts) que
+// Clasificación de los MIME de MIME_BY_EXTENSION (de "@/features/upload") que
 // no se reconocen por su prefijo (image/*, audio/*, video/*).
 const DOCUMENT_TYPES = new Set([
   "application/msword",

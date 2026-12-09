@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vite-plus/test"
 
+import { mimeTypeFor } from "@/features/upload"
 import { ApiRequestError } from "@/lib/api"
 
 import { fromFolderContents } from "./adapters"
@@ -8,7 +9,6 @@ import {
   getMockFolderContents,
   getMockRoot,
 } from "./mock-data"
-import { mimeTypeFor } from "./utils/mime-types"
 
 import type { MockUser } from "./mock-data"
 import type { ApiFolderContents } from "./types"

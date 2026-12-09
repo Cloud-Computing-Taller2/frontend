@@ -92,7 +92,7 @@ describe("validateFileRename", () => {
     )
   })
 
-  it.each(["foto", "foto.", ".jpg"])(
+  it.each(["foto", "foto.", ".jpg", "."])(
     "rechaza quitar la extensión: %j",
     (next) => {
       expect(validateFileRename("foto.jpg", JPEG, next)).toBe(
@@ -104,6 +104,22 @@ describe("validateFileRename", () => {
   it("rechaza una extensión no permitida", () => {
     expect(validateFileRename("foto.jpg", JPEG, "foto.svg")).toBe(
       "La extensión «.svg» no está permitida. Usa una extensión del mismo tipo, como «.jpg».",
+    )
+  })
+
+  it("usa solo lo que va después del último punto", () => {
+    expect(validateFileRename("foto.jpg", JPEG, "foto.png.jpg")).toBeNull()
+    expect(validateFileRename("foto.jpg", JPEG, "foto.jpg.png")).toBe(
+      "No se puede cambiar el tipo del archivo. Usa una extensión del mismo tipo, como «.jpg».",
+    )
+  })
+
+  it("no acepta propiedades de Object como extensión", () => {
+    expect(validateFileRename("foto.jpg", JPEG, "foto.__proto__")).toBe(
+      "La extensión «.__proto__» no está permitida. Usa una extensión del mismo tipo, como «.jpg».",
+    )
+    expect(validateFileRename("foto.jpg", JPEG, "foto.constructor")).toBe(
+      "La extensión «.constructor» no está permitida. Usa una extensión del mismo tipo, como «.jpg».",
     )
   })
 
