@@ -1,11 +1,12 @@
 import { describe, expect, it } from "vite-plus/test"
 
+import { MIME_BY_EXTENSION } from "@/features/upload"
+
 import {
   getFileKind,
   getFileKindFromFile,
   kindFromContentType,
 } from "./file-kind"
-import { MIME_BY_EXTENSION } from "./mime-types"
 
 import type { FileItem, FolderItem } from "../types"
 import type { FileKind } from "./file-kind"
@@ -126,5 +127,15 @@ describe("tipo según la extensión (tabla MIME del backend)", () => {
     expect(getFileKindFromFile("", "dibujo.svg")).toBe("other")
     expect(getFileKindFromFile("", "foto.heic")).toBe("other")
     expect(getFileKindFromFile("", "respaldo.zip")).toBe("other")
+  })
+
+  it("usa solo lo que va después del último punto", () => {
+    expect(getFileKindFromFile("", "respaldo.tar.mp3")).toBe("audio")
+    expect(getFileKindFromFile("", "cancion.mp3.zip")).toBe("other")
+  })
+
+  it("no confunde propiedades de Object con extensiones", () => {
+    expect(getFileKindFromFile("", "a.__proto__")).toBe("other")
+    expect(getFileKindFromFile("", "a.constructor")).toBe("other")
   })
 })

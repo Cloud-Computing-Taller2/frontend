@@ -1,4 +1,4 @@
-import { extensionOf, mimeTypeFor } from "./mime-types"
+import { extensionOf, mimeTypeFor } from "@/features/upload"
 
 /** Largo máximo de un nombre, igual que en el backend. */
 export const MAX_NAME_LENGTH = 255
