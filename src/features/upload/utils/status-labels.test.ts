@@ -7,6 +7,7 @@ describe("status-labels", () => {
     expect(Object.keys(STATUS_LABELS).sort()).toEqual([
       "cancelled",
       "error",
+      "pending",
       "queued",
       "ready",
       "sending",

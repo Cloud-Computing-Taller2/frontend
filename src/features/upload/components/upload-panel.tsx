@@ -6,6 +6,7 @@ import {
   CircleCheck,
   CircleSlash,
   Clock,
+  Hourglass,
   File,
   LoaderCircle,
   X,
@@ -24,6 +25,10 @@ import { countActive, type UploadItem } from "../uploads-reducer"
 function StatusIcon({ item }: { item: UploadItem }) {
   const base = "size-4 shrink-0"
   switch (item.status) {
+    case "pending":
+      return (
+        <Hourglass aria-hidden className={cn(base, "text-muted-foreground")} />
+      )
     case "sending":
       return <File aria-hidden className={cn(base, "text-muted-foreground")} />
     case "queued":

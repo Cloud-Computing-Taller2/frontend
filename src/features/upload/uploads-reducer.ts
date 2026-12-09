@@ -21,6 +21,7 @@ export interface UploadItem {
 
 export type UploadsAction =
   | { type: "added"; items: UploadItem[] }
+  | { type: "started"; localId: string }
   | { type: "progress"; localId: string; progress: number }
   | {
       type: "accepted"
@@ -52,6 +53,8 @@ export function uploadsReducer(
   switch (action.type) {
     case "added":
       return [...items, ...action.items]
+    case "started":
+      return update(items, action.localId, () => ({ status: "sending" }))
     case "progress":
       return update(items, action.localId, (item) => ({
         // El progreso nunca retrocede.

@@ -7,10 +7,14 @@ export type UploadServerStatus =
   | "error"
 
 /**
- * Estados de una carga en el panel. "sending" existe solo en el cliente:
- * el archivo todavía viaja del navegador a la API y aún no tiene id.
+ * Estados de una carga en el panel. "pending" y "sending" existen solo en
+ * el cliente: el archivo espera turno o viaja del navegador a la API, y
+ * todavía no tiene id en el backend.
  */
-export type UploadStatus = "sending" | UploadServerStatus
+export type UploadStatus = "pending" | "sending" | UploadServerStatus
+
+/** Estados finales; los que recibe onUploadSettled. */
+export type SettledStatus = "ready" | "cancelled" | "error"
 
 /** Estados en los que la carga ya no cambia y se deja de consultar. */
 export const FINAL_STATUSES: ReadonlySet<UploadStatus> = new Set<UploadStatus>([

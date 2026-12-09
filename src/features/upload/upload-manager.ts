@@ -4,7 +4,7 @@ import { ApiRequestError } from "@/lib/api"
 
 import * as realApi from "./api"
 import { isFinalStatus } from "./types"
-import type { UploadServerStatus, UploadStatus } from "./types"
+import type { SettledStatus, UploadServerStatus, UploadStatus } from "./types"
 import type { UploadItem, UploadsAction } from "./uploads-reducer"
 import { validateFile } from "./utils/validation"
 
@@ -12,6 +12,12 @@ import { validateFile } from "./utils/validation"
 export const POLL_INTERVAL_MS = 2000
 /** Fallas de red seguidas antes de dar la carga por perdida. */
 const MAX_POLL_FAILURES = 3
+/**
+ * Archivos que viajan del navegador a la API al mismo tiempo. El resto
+ * espera su turno ("pending"). Solo limita el envío: lo que ya respondió
+ * 202 lo sube el worker y no ocupa un cupo.
+ */
+export const MAX_CONCURRENT_SENDS = 3
 
 /** Funciones de red que usa el manager; se pueden cambiar por una simulación. */
 export interface UploadApi {
@@ -22,9 +28,15 @@ export interface UploadApi {
 
 export interface UploadManagerOptions {
   dispatch: (action: UploadsAction) => void
-  /** Se llama cuando una carga queda "ready", para refrescar la carpeta. */
-  onReady: (folderId: string) => void
+  /**
+   * Se llama cuando una carga que ya existía en el backend (respondió 202)
+   * termina: lista, cancelada o con error. Sirve para refrescar la carpeta.
+   * No se llama si la carga nunca llegó al backend (validación fallida,
+   * envío rechazado o cancelado antes del 202), porque la carpeta no cambió.
+   */
+  onSettled: (folderId: string, status: SettledStatus) => void
   pollIntervalMs?: number
+  maxConcurrentSends?: number
   createId?: () => string
   /** Por defecto la API real; en la página de pruebas, la simulada. */
   api?: UploadApi
@@ -34,6 +46,8 @@ export interface UploadManagerOptions {
 interface Entry {
   folderId: string
   status: UploadStatus
+  /** Solo mientras espera turno o se envía; se suelta después del 202. */
+  file?: File
   fileId?: string
   controller?: AbortController
   timer?: ReturnType<typeof setTimeout>
@@ -43,7 +57,7 @@ interface Entry {
 }
 
 export interface UploadManager {
-  /** Valida y empieza a subir; los inválidos quedan como error en el panel. */
+  /** Valida y pone en la cola; los inválidos quedan como error en el panel. */
   addFiles: (files: Iterable<File>, folderId: string) => void
   cancel: (localId: string) => Promise<void>
   /** Corta todo (al desmontar la app). */
@@ -60,33 +74,44 @@ let counter = 0
 const defaultId = () => `upload-${Date.now()}-${++counter}`
 
 /**
- * Lógica de las cargas sin React: envío con progreso, consulta del estado
- * cada 2 s desde "queued" y cancelación según el estado en que esté.
+ * Lógica de las cargas sin React: cola con envíos limitados, progreso,
+ * consulta del estado cada 2 s desde "queued" y cancelación según el
+ * estado en que esté.
  */
 export function createUploadManager({
   dispatch,
-  onReady,
+  onSettled,
   pollIntervalMs = POLL_INTERVAL_MS,
+  maxConcurrentSends = MAX_CONCURRENT_SENDS,
   createId = defaultId,
   api = realApi,
 }: UploadManagerOptions): UploadManager {
   const { uploadFile, getUploadStatus, cancelUpload } = api
   const entries = new Map<string, Entry>()
+  /** Ids locales esperando turno para enviarse, en orden de llegada. */
+  const waiting: string[] = []
+  let sending = 0
+
+  /** Saca la carga del manager y, si existía en el backend, avisa. */
+  const settle = (localId: string, status: SettledStatus) => {
+    const entry = entries.get(localId)
+    if (!entry) return
+    if (entry.timer) clearTimeout(entry.timer)
+    entries.delete(localId)
+    if (entry.fileId) onSettled(entry.folderId, status)
+  }
 
   const setStatus = (localId: string, status: UploadServerStatus) => {
     const entry = entries.get(localId)
     if (!entry) return
     entry.status = status
     dispatch({ type: "status", localId, status })
-    finishIfFinal(localId)
+    if (isFinalStatus(status)) settle(localId, status as SettledStatus)
   }
 
-  const finishIfFinal = (localId: string) => {
-    const entry = entries.get(localId)
-    if (!entry || !isFinalStatus(entry.status)) return
-    if (entry.timer) clearTimeout(entry.timer)
-    entries.delete(localId)
-    if (entry.status === "ready") onReady(entry.folderId)
+  const fail = (localId: string, message: string) => {
+    dispatch({ type: "failed", localId, message })
+    settle(localId, "error")
   }
 
   const schedulePoll = (localId: string) => {
@@ -107,21 +132,31 @@ export function createUploadManager({
     } catch (error) {
       if (entry.cancelRequested) return
       if (error instanceof ApiRequestError && error.status === 404) {
-        entries.delete(localId)
-        dispatch({
-          type: "failed",
-          localId,
-          message: "La carga ya no existe en el servidor.",
-        })
+        fail(localId, "La carga ya no existe en el servidor.")
         return
       }
       entry.pollFailures++
       if (entry.pollFailures >= MAX_POLL_FAILURES) {
-        entries.delete(localId)
-        dispatch({ type: "failed", localId, message: messageOf(error) })
+        fail(localId, messageOf(error))
         return
       }
       schedulePoll(localId)
+    }
+  }
+
+  /** Envía archivos de la cola mientras haya cupo. */
+  const pump = () => {
+    while (sending < maxConcurrentSends && waiting.length > 0) {
+      const localId = waiting.shift() as string
+      const entry = entries.get(localId)
+      if (!entry?.file) continue
+      sending++
+      entry.status = "sending"
+      dispatch({ type: "started", localId })
+      void send(localId, entry.file).finally(() => {
+        sending--
+        pump()
+      })
     }
   }
 
@@ -137,6 +172,7 @@ export function createUploadManager({
           dispatch({ type: "progress", localId, progress }),
       })
       entry.controller = undefined
+      entry.file = undefined
       entry.fileId = view.id
       entry.status = view.status
       dispatch({
@@ -151,9 +187,13 @@ export function createUploadManager({
         await cancel(localId)
         return
       }
-      if (isFinalStatus(view.status)) finishIfFinal(localId)
-      else schedulePoll(localId)
+      if (isFinalStatus(view.status)) {
+        settle(localId, view.status as SettledStatus)
+      } else {
+        schedulePoll(localId)
+      }
     } catch (error) {
+      // Sin 202 no hay fila en el backend: no hace falta refrescar.
       entries.delete(localId)
       if (axios.isCancel(error) || entry.cancelRequested) {
         // Conexión cortada: el backend borra el temporal y no crea la fila.
@@ -165,7 +205,6 @@ export function createUploadManager({
   }
 
   const addFiles: UploadManager["addFiles"] = (files, folderId) => {
-    const toSend: Array<[string, File]> = []
     const items: UploadItem[] = []
 
     for (const file of files) {
@@ -177,28 +216,38 @@ export function createUploadManager({
         sizeBytes: file.size,
         folderId,
         progress: 0,
-        status: check.ok ? "sending" : "error",
+        status: check.ok ? "pending" : "error",
         error: check.ok ? undefined : check.message,
       })
       if (check.ok) {
         entries.set(localId, {
           folderId,
-          status: "sending",
+          status: "pending",
+          file,
           pollFailures: 0,
           cancelRequested: false,
         })
-        toSend.push([localId, file])
+        waiting.push(localId)
       }
     }
 
     if (items.length === 0) return
     dispatch({ type: "added", items })
-    for (const [localId, file] of toSend) void send(localId, file)
+    pump()
   }
 
   const cancel: UploadManager["cancel"] = async (localId) => {
     const entry = entries.get(localId)
     if (!entry || entry.cancelRequested) return
+
+    // Todavía esperando turno: basta con sacarlo de la cola.
+    if (entry.status === "pending") {
+      const index = waiting.indexOf(localId)
+      if (index !== -1) waiting.splice(index, 1)
+      entries.delete(localId)
+      dispatch({ type: "status", localId, status: "cancelled" })
+      return
+    }
 
     // Mientras se envía no hay id: se corta la conexión.
     if (entry.status === "sending") {
@@ -214,8 +263,8 @@ export function createUploadManager({
 
     try {
       await cancelUpload(entry.fileId)
-      entries.delete(localId)
       dispatch({ type: "status", localId, status: "cancelled" })
+      settle(localId, "cancelled")
     } catch (error) {
       entry.cancelRequested = false
       if (
@@ -232,6 +281,7 @@ export function createUploadManager({
   }
 
   const dispose = () => {
+    waiting.length = 0
     for (const entry of entries.values()) {
       if (entry.timer) clearTimeout(entry.timer)
       entry.cancelRequested = true
