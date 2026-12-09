@@ -1,4 +1,5 @@
 import { api } from "@/lib/api"
+import type { FileStatus } from "@/features/explorer"
 
 export type ShareResourceType = "file" | "folder"
 export type SharePermission = "read" | "edit"
@@ -62,4 +63,28 @@ export async function createShare(
 /** DELETE /shares/:id: quita el acceso. */
 export async function deleteShare(id: string): Promise<void> {
   await api.delete(`/shares/${encodeURIComponent(id)}`)
+}
+
+/** Cada elemento de GET /shared-with-me: trae file o folder, nunca ambos. */
+export interface SharedWithMeItem {
+  shareId: string
+  resourceType: ShareResourceType
+  permission: SharePermission
+  sharedAt: string
+  owner: { id: string; username: string }
+  file?: {
+    id: string
+    name: string
+    folderId: string
+    sizeBytes: number
+    contentType: string | null
+    status: FileStatus
+  }
+  folder?: { id: string; name: string }
+}
+
+/** GET /shared-with-me: lo que otros compartieron conmigo, lo más nuevo primero. */
+export async function getSharedWithMe(): Promise<SharedWithMeItem[]> {
+  const { data } = await api.get<SharedWithMeItem[]>("/shared-with-me")
+  return data
 }
