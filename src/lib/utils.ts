@@ -1,8 +1,8 @@
 import { clsx } from "clsx"
 import { twMerge } from "tailwind-merge"
+import type * as Zod from "zod"
 
 import type { ClassValue } from "clsx"
-import type { ZodError } from "zod"
 
 export function cn(...inputs: ClassValue[]) {
   return twMerge(clsx(inputs))
@@ -18,7 +18,7 @@ export function dedupe<CachedFunction extends Function>(
 const dedupeMap = new Map<string, Promise<unknown>>()
 
 export function createDedupeFn<
-  T extends Zod.ZodSchema,
+  T extends Zod.ZodType,
   Fn extends (input: Zod.infer<T>) => Promise<unknown>,
   R = ReturnType<Fn>,
 >(schema: T, fn: Fn): (input: Zod.infer<T>) => R {
@@ -30,7 +30,7 @@ export function createDedupeFn<
     } catch (e) {
       throw new Error(
         "Invalid arguments: " +
-          (e as ZodError).errors.map((err) => err.message).join(", "),
+          (e as Zod.ZodError).issues.map((err) => err.message).join(", "),
       )
     }
 

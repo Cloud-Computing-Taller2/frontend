@@ -61,7 +61,7 @@
     "tailwindcss-animate": "1.0.7",
     "tailwindcss-interaction-media": "0.1.0",
     "tailwindcss-safe-area": "0.5.1",
-    "zod": "3.23.8"
+    "zod": "4.6.7"
   },
   "devDependencies": {
     "@ianvs/prettier-plugin-sort-imports": "4.2.1",
@@ -95,7 +95,7 @@
     "packageManager": {
       "name": "pnpm",
       "version": "12.23.0",
-      "onFail": "download"
+      "onFail": "warn"
     }
   }
 }
