@@ -11,6 +11,8 @@
 // Import Routes
 
 import { Route as rootRoute } from "./app/__root"
+import { Route as RegisterImport } from "./app/register"
+import { Route as LoginImport } from "./app/login"
 import { Route as DriveImport } from "./app/_drive"
 import { Route as IndexImport } from "./app/index"
 import { Route as DriveSharedImport } from "./app/_drive/shared"
@@ -18,6 +20,16 @@ import { Route as DriveDriveImport } from "./app/_drive/drive"
 import { Route as DriveFolderFolderIdImport } from "./app/_drive/folder/$folderId"
 
 // Create/Update Routes
+
+const RegisterRoute = RegisterImport.update({
+  path: "/register",
+  getParentRoute: () => rootRoute,
+} as any)
+
+const LoginRoute = LoginImport.update({
+  path: "/login",
+  getParentRoute: () => rootRoute,
+} as any)
 
 const DriveRoute = DriveImport.update({
   id: "/_drive",
@@ -62,6 +74,20 @@ declare module "@tanstack/react-router" {
       preLoaderRoute: typeof DriveImport
       parentRoute: typeof rootRoute
     }
+    "/login": {
+      id: "/login"
+      path: "/login"
+      fullPath: "/login"
+      preLoaderRoute: typeof LoginImport
+      parentRoute: typeof rootRoute
+    }
+    "/register": {
+      id: "/register"
+      path: "/register"
+      fullPath: "/register"
+      preLoaderRoute: typeof RegisterImport
+      parentRoute: typeof rootRoute
+    }
     "/_drive/drive": {
       id: "/_drive/drive"
       path: "/drive"
@@ -95,6 +121,8 @@ export const routeTree = rootRoute.addChildren({
     DriveSharedRoute,
     DriveFolderFolderIdRoute,
   }),
+  LoginRoute,
+  RegisterRoute,
 })
 
 /* prettier-ignore-end */
@@ -106,7 +134,9 @@ export const routeTree = rootRoute.addChildren({
       "filePath": "__root.tsx",
       "children": [
         "/",
-        "/_drive"
+        "/_drive",
+        "/login",
+        "/register"
       ]
     },
     "/": {
@@ -119,6 +149,12 @@ export const routeTree = rootRoute.addChildren({
         "/_drive/shared",
         "/_drive/folder/$folderId"
       ]
+    },
+    "/login": {
+      "filePath": "login.tsx"
+    },
+    "/register": {
+      "filePath": "register.tsx"
     },
     "/_drive/drive": {
       "filePath": "_drive/drive.tsx",

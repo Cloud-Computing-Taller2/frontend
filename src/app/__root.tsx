@@ -2,6 +2,7 @@ import { createRootRoute, Outlet } from "@tanstack/react-router"
 
 import { Toaster } from "@/components/ui/toaster"
 import { TooltipProvider } from "@/components/ui/tooltip"
+import { AuthProvider } from "@/features/auth"
 
 import "unfonts.css"
 import "./globals.css"
@@ -24,9 +25,11 @@ export const Route = createRootRoute({
 export default function RootLayout() {
   return (
     <TooltipProvider>
-      <div className="min-h-dvh w-full">
-        <Outlet />
-      </div>
+      <AuthProvider>
+        <div className="min-h-dvh w-full">
+          <Outlet />
+        </div>
+      </AuthProvider>
       <Toaster />
     </TooltipProvider>
   )
