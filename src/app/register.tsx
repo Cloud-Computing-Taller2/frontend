@@ -6,7 +6,6 @@ import {
   useNavigate,
 } from "@tanstack/react-router"
 import { useForm } from "react-hook-form"
-import { z } from "zod"
 
 import { Button } from "@/components/ui/button"
 import {
@@ -19,37 +18,9 @@ import {
 } from "@/components/ui/card"
 import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
-import { registerRequest, useAuth } from "@/features/auth"
+import { registerRequest, registerSchema, useAuth } from "@/features/auth"
 import { ApiRequestError, tokenStorage } from "@/lib/api"
-
-// Mismas reglas que el backend (POST /auth/register).
-const registerSchema = z.object({
-  username: z
-    .string()
-    .trim()
-    .regex(
-      /^[a-zA-Z0-9._-]{3,30}$/,
-      "Entre 3 y 30 caracteres: letras, números, punto, guion o guion bajo",
-    ),
-  email: z
-    .string()
-    .trim()
-    .max(254, "El correo es demasiado largo")
-    .email("Correo no válido"),
-  password: z
-    .string()
-    .min(8, "Mínimo 8 caracteres")
-    .refine(
-      (value) => new TextEncoder().encode(value).length <= 72,
-      "Máximo 72 caracteres",
-    )
-    .refine(
-      (value) => /\p{L}/u.test(value) && /\d/.test(value),
-      "Debe tener al menos una letra y un número",
-    ),
-})
-
-type RegisterValues = z.infer<typeof registerSchema>
+import type { RegisterValues } from "@/features/auth"
 
 export const Route = createFileRoute("/register")({
   // Si ya hay sesión, no tiene sentido registrarse
