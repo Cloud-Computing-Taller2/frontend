@@ -37,10 +37,11 @@ export function FolderScreen({ target }: FolderScreenProps) {
 
   return (
     <UploadDropzone folderId={data?.folder.id ?? ""} enabled={canUpload}>
-      <div className="space-y-4">
-        {canUpload && <UploadButton folderId={data.folder.id} />}
-        <ConnectedExplorer target={target} onNavigate={goTo} />
-      </div>
+      <ConnectedExplorer
+        target={target}
+        onNavigate={goTo}
+        toolbarActions={canUpload && <UploadButton folderId={data.folder.id} />}
+      />
     </UploadDropzone>
   )
 }
