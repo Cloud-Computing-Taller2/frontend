@@ -6,7 +6,6 @@ import {
   useNavigate,
 } from "@tanstack/react-router"
 import { useForm } from "react-hook-form"
-import { z } from "zod"
 
 import { Button } from "@/components/ui/button"
 import {
@@ -19,15 +18,9 @@ import {
 } from "@/components/ui/card"
 import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
-import { useAuth } from "@/features/auth"
+import { loginSchema, useAuth } from "@/features/auth"
 import { ApiRequestError, tokenStorage } from "@/lib/api"
-
-const loginSchema = z.object({
-  username: z.string().trim().min(1, "Ingresa tu usuario o correo"),
-  password: z.string().min(1, "Ingresa tu contraseña"),
-})
-
-type LoginValues = z.infer<typeof loginSchema>
+import type { LoginValues } from "@/features/auth"
 
 export const Route = createFileRoute("/login")({
   // Si ya hay sesión, no tiene sentido ver el login :))
