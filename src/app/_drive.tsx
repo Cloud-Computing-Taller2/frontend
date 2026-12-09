@@ -1,11 +1,18 @@
 import { useQueryClient } from "@tanstack/react-query"
-import { createFileRoute, Link, Outlet } from "@tanstack/react-router"
-import { HardDrive, Users } from "lucide-react"
+import { createFileRoute, Link, Outlet, redirect } from "@tanstack/react-router"
+import { HardDrive, LogOut, Users } from "lucide-react"
 
+import { Button } from "@/components/ui/button"
+import { useAuth } from "@/features/auth"
 import { refreshExplorer } from "@/features/explorer"
 import { UploadPanel, UploadsProvider } from "@/features/upload"
+import { tokenStorage } from "@/lib/api"
 
 export const Route = createFileRoute("/_drive")({
+  // Sin sesión no se entra al Drive: se manda al login.
+  beforeLoad: () => {
+    if (!tokenStorage.get()) throw redirect({ to: "/login" })
+  },
   component: DriveLayout,
 })
 
@@ -14,6 +21,7 @@ const navLinkClass =
 
 function DriveLayout() {
   const queryClient = useQueryClient()
+  const { user, logout } = useAuth()
 
   return (
     // Cuando una subida termina (lista, con error o cancelada), refresca las carpetas
@@ -22,6 +30,15 @@ function DriveLayout() {
         <header className="flex h-14 shrink-0 items-center gap-2 border-b px-4">
           <HardDrive aria-hidden className="size-6 text-primary" />
           <span className="text-lg font-medium">Drive</span>
+          <div className="ml-auto flex items-center gap-3">
+            <span className="text-sm text-muted-foreground">
+              {user?.username}
+            </span>
+            <Button variant="ghost" size="sm" onClick={logout}>
+              <LogOut aria-hidden className="size-4" />
+              Cerrar sesión
+            </Button>
+          </div>
         </header>
 
         <div className="flex min-h-0 flex-1">
