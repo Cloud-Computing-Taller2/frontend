@@ -1,0 +1,5 @@
+# Sesiones y usuarios de cada corrida (tienen tokens: no se suben).
+.auth/
+# Resultados de Playwright.
+test-results/
+playwright-report/
