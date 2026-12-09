@@ -1,50 +1,16 @@
+import { ALLOWED_EXTENSIONS, extensionOf } from "./mime-types"
+
 /**
  * Validación en el cliente antes de enviar. El backend vuelve a validar;
  * esto solo evita esperar a que un archivo inválido termine de subir.
- * Debe calzar con backend/src/uploads/upload-policy.ts, MAX_UPLOAD_BYTES
- * y client_max_body_size de NGINX.
+ * Las extensiones salen de mime-types.ts; el límite debe calzar con
+ * MAX_UPLOAD_BYTES del backend y client_max_body_size de NGINX.
  */
 
 /** 50 MB, igual que MAX_UPLOAD_BYTES y client_max_body_size 50m. */
 export const MAX_UPLOAD_BYTES = 50 * 1024 * 1024
 
 const MAX_NAME_LENGTH = 255
-
-/** Extensiones que acepta el backend. */
-export const ALLOWED_EXTENSIONS: readonly string[] = [
-  // Imágenes
-  "png",
-  "jpg",
-  "jpeg",
-  "webp",
-  "gif",
-  "raw",
-  // Audio
-  "mp3",
-  "wav",
-  "ogg",
-  "m4a",
-  "flac",
-  "aac",
-  // Video
-  "mp4",
-  "webm",
-  "mov",
-  "mkv",
-  "avi",
-  // Documentos
-  "pdf",
-  "doc",
-  "docx",
-  "ppt",
-  "pptx",
-  "xls",
-  "xlsx",
-  "odt",
-  "txt",
-  "csv",
-  "md",
-]
 
 /** Valor para el atributo accept del <input type="file">. */
 export const ACCEPT_ATTRIBUTE = ALLOWED_EXTENSIONS.map((ext) => `.${ext}`).join(
@@ -59,13 +25,6 @@ export type UploadValidationError =
 export type UploadValidation =
   | { ok: true }
   | { ok: false; code: UploadValidationError; message: string }
-
-/** Extensión en minúsculas, o null si el nombre no tiene una. */
-export function extensionOf(name: string): string | null {
-  const dot = name.lastIndexOf(".")
-  if (dot <= 0 || dot === name.length - 1) return null
-  return name.slice(dot + 1).toLowerCase()
-}
 
 /** Revisa nombre, extensión y tamaño, en ese orden. */
 export function validateFile(

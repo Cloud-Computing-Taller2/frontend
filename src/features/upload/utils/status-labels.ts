@@ -2,6 +2,7 @@ import type { UploadStatus } from "../types"
 
 /** Texto de cada estado en el panel de cargas. */
 export const STATUS_LABELS: Record<UploadStatus, string> = {
+  pending: "En espera",
   sending: "Enviando",
   queued: "En cola",
   uploading: "Subiendo",

@@ -1,26 +1,8 @@
 import { describe, expect, it } from "vite-plus/test"
 
-import {
-  ACCEPT_ATTRIBUTE,
-  extensionOf,
-  MAX_UPLOAD_BYTES,
-  validateFile,
-} from "./validation"
+import { ACCEPT_ATTRIBUTE, MAX_UPLOAD_BYTES, validateFile } from "./validation"
 
 const file = (name: string, size = 1024) => ({ name, size })
-
-describe("extensionOf", () => {
-  it("devuelve la extensión en minúsculas", () => {
-    expect(extensionOf("foto.PNG")).toBe("png")
-    expect(extensionOf("informe.final.pdf")).toBe("pdf")
-  })
-
-  it("devuelve null sin extensión, con punto al final o archivo oculto", () => {
-    expect(extensionOf("README")).toBeNull()
-    expect(extensionOf("archivo.")).toBeNull()
-    expect(extensionOf(".env")).toBeNull()
-  })
-})
 
 describe("validateFile", () => {
   it("acepta un archivo permitido dentro del límite", () => {
