@@ -43,9 +43,9 @@ interface ShareDialogProps {
 export function ShareDialog({ target, open, onOpenChange }: ShareDialogProps) {
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="sm:max-w-md">
+      <DialogContent className="grid-cols-[minmax(0,1fr)] sm:max-w-md">
         <DialogHeader>
-          <DialogTitle className="truncate">
+          <DialogTitle className="pr-6 [overflow-wrap:anywhere]">
             Compartir «{target?.name}»
           </DialogTitle>
           <DialogDescription>
