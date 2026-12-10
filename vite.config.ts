@@ -3,7 +3,7 @@ import { resolve } from "node:path"
 import { TanStackRouterVite } from "@tanstack/router-vite-plugin"
 import react from "@vitejs/plugin-react"
 import unfonts from "unplugin-fonts/vite"
-import { defineConfig, lazyPlugins } from "vite-plus"
+import { defineConfig, lazyPlugins, loadEnv } from "vite-plus"
 import checker from "vite-plugin-checker"
 import eslintPlugin from "vite-plugin-eslint"
 import svgr from "vite-plugin-svgr"
@@ -35,7 +35,10 @@ export default defineConfig(({ mode }) => ({
           }
         : undefined,
     proxy: {
-      "/api": { target: "http://localhost", changeOrigin: true },
+      "/api": {
+        target: `http://localhost:${loadEnv(mode, resolve("."), "").HTTP_PORT ?? 8080}`,
+        changeOrigin: true,
+      },
     },
   },
   resolve: {
