@@ -49,7 +49,7 @@ function RegisterPage() {
       await registerRequest(input)
       // Loguea automáticamente al usuario después de registrarse
       await login(input.username, input.password)
-      await navigate({ to: "/drive" })
+      await navigate({ to: "/drive", replace: true })
     } catch (error) {
       if (error instanceof ApiRequestError) {
         if (error.code === "USERNAME_TAKEN") {

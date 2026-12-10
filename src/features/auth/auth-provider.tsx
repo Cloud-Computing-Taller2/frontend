@@ -44,7 +44,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     setStatus("anonymous")
     // Borra los datos en caché, para que otro usuario no los vea.
     queryClient.clear()
-    void navigate({ to: "/login" })
+    void navigate({ to: "/login", replace: true })
   }, [navigate, queryClient])
 
   // Si la API responde 401 (token vencido o inválido), se cierra la sesión.

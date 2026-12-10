@@ -46,7 +46,7 @@ function LoginPage() {
   const onSubmit = handleSubmit(async (values) => {
     try {
       await login(values.username, values.password)
-      await navigate({ to: "/drive" })
+      await navigate({ to: "/drive", replace: true })
     } catch (error) {
       setError("root", {
         message:
